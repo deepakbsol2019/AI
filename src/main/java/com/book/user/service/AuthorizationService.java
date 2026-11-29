@@ -108,9 +108,6 @@ public class AuthorizationService {
         // Equally specific overlapping policies are configuration errors, not an arbitrary allow.
         if (matching.size() > 1 && paths.getPatternComparator(path).compare(selected.pattern(), matching.get(1).pattern()) == 0) throw denied();
         if (selected.isPublic()) return;
-        // Active catalog registration is still required. Private services enforce owner + tenant.
-        if (path.startsWith("/api/ai-help/") || path.equals("/api/ai-support/chat")
-                || path.matches("/api/ai-support/pages/[0-9]+/(processing|recover)")) return;
         if ("GET".equals(method) && ("/api/files/delete-capabilities".equals(path)
                 || path.matches("/api/files/manage(?:/[0-9]+)?"))) return;
         if ("DELETE".equals(method) && path.matches("/api/(books|spreadsheets|uploads)/[0-9]+")

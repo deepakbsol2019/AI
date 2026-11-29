@@ -85,32 +85,60 @@ public class SpreadsheetReadService {
         try{return new Binary(storage.read(tenant,locator),DocumentFileStore.safeFilename(name),format.contentType());}
         catch(IOException failure){throw new ResponseStatusException(HttpStatus.NOT_FOUND,"The spreadsheet file is unavailable.");}
     }
+    /** Full stored workbook JSON, with the existing per-sheet contract and bounded cursor reads. */
+    public StreamingResponseBody fileData(long tenant,Long fileId){
+        var file=repository.requireCompleted(tenant,fileId);
+        var sheets=List.copyOf(repository.sheets(tenant,file.fileId()));
+        if(file.sheetCount()!=sheets.size())throw new ResponseStatusException(HttpStatus.CONFLICT,"The workbook's sheets changed. Retry the request.");
+        return output->{
+            var writer=new BufferedWriter(new OutputStreamWriter(output,StandardCharsets.UTF_8));
+            var metadata=fileMetadata(file);
+            String prefix=json.writeValueAsString(metadata);
+            writer.write(prefix.substring(0,prefix.length()-1));writer.write(",\"sheets\":[");
+            boolean first=true;
+            for(var sheet:sheets){
+                if(!first)writer.write(',');first=false;
+                writeSheet(writer,tenant,file,sheet);
+            }
+            writer.write("]}");writer.flush();
+        };
+    }
     /** Validate before starting the response. The asynchronous callback captures the trusted tenant explicitly. */
     public StreamingResponseBody data(long tenant,Long fileId,Long sheetId){
         var file=repository.requireCompleted(tenant,fileId);
         var sheet=sheet(tenant,file.fileId(),sheetId);
         return output->{
             var writer=new BufferedWriter(new OutputStreamWriter(output,StandardCharsets.UTF_8));
-            var metadata=new LinkedHashMap<String,Object>();
-            metadata.put("fileId",file.fileId());metadata.put("fileName",file.fileName());metadata.put("sheetCount",file.sheetCount());
-            metadata.put("sheetId",sheet.sheetId());metadata.put("sheetIndex",sheet.sheetIndex());metadata.put("sheetName",sheet.sheetName());
-            metadata.put("columnCount",sheet.columnCount());metadata.put("dataRowCount",sheet.dataRowCount());
-            metadata.put("uploadedAt",file.uploadedAt().toString());metadata.put("createdBy",file.createdBy());metadata.put("header",sheet.header());
-            String prefix=json.writeValueAsString(metadata);
-            writer.write(prefix.substring(0,prefix.length()-1));writer.write(",\"rows\":[");
-            long cursor=1,read=0;boolean first=true;
-            while(true){
-                var batch=repository.rows(tenant,file.fileId(),sheet.sheetId(),cursor,500);
-                if(batch.isEmpty())break;
-                for(var row:batch){
-                    if(!first)writer.write(',');first=false;
-                    writer.write(json.writeValueAsString(row));cursor=row.rowNumber();read++;
-                }
-                writer.flush();
-            }
-            if(read!=sheet.dataRowCount())throw new IOException("Spreadsheet rows changed during the export; retry the request.");
-            writer.write("]}");writer.flush();
+            writeSheet(writer,tenant,file,sheet);writer.flush();
         };
+    }
+    private LinkedHashMap<String,Object> fileMetadata(FileRecord file){
+        var metadata=new LinkedHashMap<String,Object>();
+        metadata.put("fileId",file.fileId());metadata.put("fileName",file.fileName());metadata.put("sheetCount",file.sheetCount());
+        metadata.put("uploadedAt",file.uploadedAt().toString());metadata.put("createdBy",file.createdBy());
+        return metadata;
+    }
+    private void writeSheet(Writer writer,long tenant,FileRecord file,SheetRecord sheet)throws IOException {
+        // Keep the established service JSON structure and value types unchanged.
+        var metadata=new LinkedHashMap<String,Object>();
+        metadata.put("fileId",file.fileId());metadata.put("fileName",file.fileName());metadata.put("sheetCount",file.sheetCount());
+        metadata.put("sheetId",sheet.sheetId());metadata.put("sheetIndex",sheet.sheetIndex());metadata.put("sheetName",sheet.sheetName());
+        metadata.put("columnCount",sheet.columnCount());metadata.put("dataRowCount",sheet.dataRowCount());
+        metadata.put("uploadedAt",file.uploadedAt().toString());metadata.put("createdBy",file.createdBy());metadata.put("header",sheet.header());
+        String prefix=json.writeValueAsString(metadata);
+        writer.write(prefix.substring(0,prefix.length()-1));writer.write(",\"rows\":[");
+        long cursor=1,read=0;boolean first=true;
+        while(true){
+            var batch=repository.rows(tenant,file.fileId(),sheet.sheetId(),cursor,500);
+            if(batch.isEmpty())break;
+            for(var row:batch){
+                if(!first)writer.write(',');first=false;
+                writer.write(json.writeValueAsString(row));cursor=row.rowNumber();read++;
+            }
+            writer.flush();
+        }
+        if(read!=sheet.dataRowCount())throw new IOException("Spreadsheet rows changed during the export; retry the request.");
+        writer.write("]}");
     }
     private SheetRecord sheet(long tenant,long file,Long id){
         if(id==null||id<=0)throw invalid("A positive sheet ID is required.");

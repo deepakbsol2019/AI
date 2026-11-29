@@ -2,11 +2,9 @@
 
 Spring Boot 4.2 / Java 25 backend with the existing Ollama, MySQL, PDFBox, upload-status, and local PDF storage flows.
 
-The [29 November workspace and cleanup update](PERSISTENT_CHATS_AND_VIEWERS.md) adds exact filename-stem folder deletion, immediate chat messages with a small per-message spinner, inline page naming, full-page AI Help, header Home navigation and vertically stacked Home Search/results. The guide records changed files, verification and remaining limits.
+The current [global assistant guide](GLOBAL_ASSISTANT.md) documents the replacement launcher/panel, validated registered actions, provider verification, input/action-only persistence, permissions and validation. Apply the [replacement and legacy-retirement migrations](ASSISTANT_MIGRATION.md) during the documented maintenance window before starting the updated application. The [retained tool inventory](AI_TOOL_INVENTORY.md) describes the reusable service annotations preserved for future integrations.
 
-The current [Book RAG and application support chat guide](AI_SUPPORT_INTEGRATION.md) covers the `com.book.ai` refactor, `POST /api/ai-support/chat` UI integration, document retrieval, service tools, confirmations, durable retries and required migration. The [operation inventory](AI_TOOL_INVENTORY.md) maps available tools and explicitly excluded credential/file transports.
-
-The current [persistent chats, deletion permissions and viewer integration guide](PERSISTENT_CHATS_AND_VIEWERS.md) documents private chat persistence/PDF export, the SUPER_USER/ADMIN/uploader deletion matrix, full-page viewers, endpoint contracts, migrations and current verification. It supersedes earlier acknowledgment-only chat and uploader-only file deletion descriptions.
+The earlier [workspace, deletion and viewer guide](PERSISTENT_CHATS_AND_VIEWERS.md) still describes the shared exact-folder deletion, Home Search layout and viewer behavior. Its persistent AI Help/chat descriptions are historical: that module, routes and private chat tables are retired by the replacement.
 
 The current [document table names, PDF reset and upload-directory guide](DOCUMENT_TABLE_LAYOUT.md) records the requested canonical names, verified row cleanup/backup, safe duplicate handling and `tenant/type/user/book` folder rule. It supersedes older physical names and folder examples below.
 

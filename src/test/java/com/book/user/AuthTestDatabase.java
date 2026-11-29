@@ -34,6 +34,24 @@ public final class AuthTestDatabase {
         return jdbc;
     }
     public static void initialize(JdbcTemplate jdbc) {
+        initializeLegacy(jdbc);
+        AssistantMigrationTestSupport.applyCurrent(jdbc);
+        initializeSpreadsheetJson(jdbc);
+    }
+    private static void initializeSpreadsheetJson(JdbcTemplate jdbc) {
+        try {
+            String jsonEndpoints=new ClassPathResource("db/manual/20261129_spreadsheet_json_endpoints.sql").getContentAsString(StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^SET time_zone[^;]*;", "").replace("UTC_TIMESTAMP(6)","CURRENT_TIMESTAMP");
+            new ResourceDatabasePopulator(new ByteArrayResource(jsonEndpoints.getBytes(StandardCharsets.UTF_8))).execute(jdbc.getDataSource());
+        } catch(IOException error) { throw new IllegalStateException("The spreadsheet JSON endpoints could not be loaded.",error); }
+    }
+    /** Representative installed schema before the replacement's forward migration. */
+    public static JdbcTemplate createLegacy() {
+        JdbcDataSource source=new JdbcDataSource();
+        source.setURL("jdbc:h2:mem:legacy_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE");
+        JdbcTemplate jdbc=new JdbcTemplate(source);initializeLegacy(jdbc);return jdbc;
+    }
+    private static void initializeLegacy(JdbcTemplate jdbc) {
         try {
             String sql = new ClassPathResource("db/manual/20261125_user_auth.sql").getContentAsString(StandardCharsets.UTF_8)
                     .replaceAll("(?m)^SET time_zone[^;]*;", "")

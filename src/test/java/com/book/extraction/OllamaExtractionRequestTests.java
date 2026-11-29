@@ -1,6 +1,6 @@
 package com.book.extraction;
 
-import com.book.ai.service.impl.BookPageAnalyzer;
+import com.book.extraction.BookPageAnalyzer;
 
 import java.util.LinkedHashMap;
 import java.util.List;

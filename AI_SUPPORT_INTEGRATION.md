@@ -1,4 +1,6 @@
-# Book RAG and application support chat
+# Historical Book RAG and application support chat
+
+**Retired implementation.** This guide records the preceding assistant and its historical tests. The [global assistant replacement](GLOBAL_ASSISTANT.md) removes its controllers, orchestration, chat UI and exclusive tables. Retained service tools and upload extraction have moved to shared packages; see the [current tool inventory](AI_TOOL_INVENTORY.md). No endpoint or deployment instruction below should be used for the replacement.
 
 This guide supersedes the acknowledgment-only generation contract in `PERSISTENT_CHATS_AND_VIEWERS.md`. Chat-page URLs, private history, PDF export and the existing file-deletion scope remain unchanged. The source package is **`com.book.ai`**, with lowercase `ai`; no uppercase parallel package was introduced.
 

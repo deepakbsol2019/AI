@@ -1,5 +1,7 @@
 # Persistent chats, deletion permissions and viewers
 
+**Historical assistant documentation.** The [global assistant replacement](GLOBAL_ASSISTANT.md) removes the persistent chat module described here. Its [forward migrations](ASSISTANT_MIGRATION.md) retire the four legacy chat/support tables after backup. Shared file-deletion, Home layout and viewer behavior below remain applicable; chat routes/UI and their historical verification are not the current assistant contract.
+
 The later [Book RAG and support integration](AI_SUPPORT_INTEGRATION.md) supersedes this guide's acknowledgment-only/model-not-connected descriptions and old `help` package locations. Private page/history/viewer and deletion-scope contracts below remain applicable.
 
 The 29 November 2026 increment updates the workspace and exact-folder cleanup behavior described below. It adds no database migration, AI operation-discovery feature or API contract.

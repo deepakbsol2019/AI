@@ -62,6 +62,36 @@ class RoleManagementHttpTests {
         mvc.perform(mutate(post("/api/user/roles"),"{\"name\":\"Readers\",\"permissionIds\":[]}").header("Authorization",bearer)).andExpect(status().isCreated());
         mvc.perform(get("/api/user/roles").header("Authorization",bearer)).andExpect(status().isUnauthorized());
     }
+    @Test void superUserGrantsAndRevokesAssistantActionsAcrossTenantsThroughExistingRoles() throws Exception {
+        promote();var operator=issue(own);var before=issue(other);String operatorBearer="Bearer "+operator.response().accessToken();
+        mvc.perform(get("/api/user/roles/catalog").param("tenantId",Long.toString(other.tenantId())).header("Authorization",operatorBearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.permissions[?(@.code == 'ASSISTANT.USE')]").isNotEmpty())
+                .andExpect(jsonPath("$.permissions[?(@.code == 'ASSISTANT.VIEW_PDF')]").isNotEmpty());
+        mvc.perform(mutate(post("/api/assistant/runs"),"{\"request\":\"open home\"}")
+                .header("Authorization","Bearer "+before.response().accessToken())).andExpect(status().isForbidden());
+        List<Long> grants=jdbc.queryForList("SELECT permission_id FROM permissions WHERE permission_code IN ('ASSISTANT.USE','ASSISTANT.SEARCH_BOOKS','BOOKS.VIEW','ROLE_VIEW','ROLE_CREATE','ROLE_EDIT') ORDER BY permission_id",Long.class);
+        var created=mvc.perform(mutate(post("/api/user/roles"),json.writeValueAsString(Map.of("tenantId",other.tenantId(),"name","Assistant operators","permissionIds",grants)))
+                .header("Authorization",operatorBearer)).andExpect(status().isCreated()).andReturn();
+        long role=json.readTree(created.getResponse().getContentAsString()).path("roleId").asLong();
+        mvc.perform(mutate(put("/api/user/roles/"+role+"/members/"+other.membershipId()).param("tenantId",Long.toString(other.tenantId())),"{}")
+                .header("Authorization",operatorBearer)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/user/auth/me").header("Authorization","Bearer "+before.response().accessToken())).andExpect(status().isUnauthorized());
+        assertThatThrownBy(()->sessions.refresh(before.refreshToken())).isInstanceOf(com.book.user.exception.AuthException.class);
+        var granted=issue(other);String targetBearer="Bearer "+granted.response().accessToken();
+        var authorization=context.getBean(AuthorizationService.class);
+        var principal=context.getBean(AccessTokenService.class).verify(granted.response().accessToken());
+        authorization.authorize(principal,"POST","/api/assistant/runs");
+        assertThat(authorization.effectivePermissions(principal)).containsAll(jdbc.queryForList("SELECT permission_id FROM permissions WHERE permission_code IN ('ASSISTANT.USE','ASSISTANT.SEARCH_BOOKS')",Long.class));
+        assertThatThrownBy(()->authorization.authorize(principal,"GET","/api/assistant/admin/models")).hasMessageContaining("403");
+        mvc.perform(mutate(post("/api/user/roles"),json.writeValueAsString(Map.of("name","Hidden assistant grant","permissionIds",grants)))
+                .header("Authorization",targetBearer)).andExpect(status().isForbidden());
+        mvc.perform(mutate(delete("/api/user/roles/"+role+"/members/"+other.membershipId()).param("tenantId",Long.toString(other.tenantId())),"{}")
+                .header("Authorization",operatorBearer)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/user/auth/me").header("Authorization",targetBearer)).andExpect(status().isUnauthorized());
+        var revoked=issue(other);var revokedPrincipal=context.getBean(AccessTokenService.class).verify(revoked.response().accessToken());
+        assertThatThrownBy(()->authorization.authorize(revokedPrincipal,"POST","/api/assistant/runs")).hasMessageContaining("403");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM roles WHERE display_name='Hidden assistant grant'",Long.class)).isZero();
+    }
     private void promote(){jdbc.update("UPDATE roles SET role_code='SUPER_USER',is_system=TRUE WHERE tenant_id=?",own.tenantId());}
     private TenantProvisioningService.ProvisionedAccount account(String email){
         var result=context.getBean(TenantProvisioningService.class).create("INDIVIDUAL","PASSWORD",email,"User",null,null,true);

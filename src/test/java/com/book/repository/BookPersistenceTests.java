@@ -16,7 +16,7 @@ import com.book.dto.PdfPageBatch;
 import com.book.dto.PdfBatchExtraction;
 import com.book.dto.PdfTopicBatchExtraction;
 import com.book.extraction.BookMetadataExtractionService;
-import com.book.ai.service.impl.BookPageAnalyzer;
+import com.book.extraction.BookPageAnalyzer;
 import java.io.ByteArrayOutputStream;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;

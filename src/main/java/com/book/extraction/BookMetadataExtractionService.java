@@ -1,6 +1,6 @@
 package com.book.extraction;
 
-import com.book.ai.service.BookPageAnalysisService;
+import com.book.extraction.BookPageAnalysisService;
 
 import java.io.IOException;
 import java.util.UUID;
