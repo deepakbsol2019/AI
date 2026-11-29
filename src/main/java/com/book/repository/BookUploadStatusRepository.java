@@ -12,6 +12,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface BookUploadStatusRepository extends JpaRepository<BookUploadStatus, Long> {
+    /** Shared with deletion so a new upload cannot claim an uploader directory during cleanup. */
+    @Query(value="SELECT user_id FROM users WHERE user_id=:userId FOR UPDATE",nativeQuery=true)
+    java.util.List<Long> lockUploaderStorage(@Param("userId") Long userId);
     /** Scalar reads bypass any stale managed receipt left in an HTTP OpenEntityManagerInView context. */
     default Optional<CurrentStatus> readCurrent(Long uploadId) {
         return readCurrentForActor(uploadId, TenantContext.requireTenantId(), TenantContext.currentUserId());

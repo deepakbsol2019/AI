@@ -1,6 +1,9 @@
 package com.book.user;
 
-import com.book.help.*;
+import com.book.ai.dto.*;
+import com.book.ai.service.ChatService;
+import com.book.ai.service.impl.ChatServiceImpl;
+import com.book.ai.service.impl.ChatPdfExporter;
 import com.book.tools.ServiceToolAccess;
 import com.book.user.security.UserPrincipal;
 import com.book.user.service.TenantProvisioningService;
@@ -40,7 +43,7 @@ class ChatPersistenceTests {
         when(access.require(anyString(), anyString())).thenAnswer(invocation -> actor);
         service = instance();
     }
-    ChatService instance() { return new ChatService(jdbc, access, Clock.systemUTC(), new ChatPdfExporter(), new DataSourceTransactionManager(jdbc.getDataSource())); }
+    ChatService instance() { return new ChatServiceImpl(jdbc, access, Clock.systemUTC(), new ChatPdfExporter(), new DataSourceTransactionManager(jdbc.getDataSource())); }
     static void migrate(JdbcTemplate jdbc) throws Exception {
         String sql = new ClassPathResource("db/manual/20261128_persistent_chats.sql").getContentAsString(StandardCharsets.UTF_8)
                 .replaceAll("(?m)^SET time_zone[^;]*;", "").replace(" ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci", "").replace("UTC_TIMESTAMP(6)", "CURRENT_TIMESTAMP");
@@ -54,6 +57,25 @@ class ChatPersistenceTests {
         assertThat(instance().list().lastSelectedPageId()).isEqualTo(two.pageId());
         actor = second; assertThat(instance().list().pages()).isEmpty(); assertThat(instance().list().lastSelectedPageId()).isNull();
         assertThat(service.create().name()).isEqualTo("Chat 1");
+    }
+    @Test void renamedPageAndItsExistingMessagesSurviveAReopenedService() {
+        ChatPage page = service.create(), other = service.create();
+        ChatMessage user = service.send(page.pageId(), page.revision(), "Keep this question", UUID.randomUUID().toString()).message();
+        ChatMessage assistant = service.appendAssistantReply(page.pageId(), page.revision(), "Keep this answer");
+        ChatPage renamed = service.rename(page.pageId(), "Reading notes", null, false);
+
+        var reopened = instance();
+        ChatPage saved = reopened.list().pages().stream().filter(item -> item.pageId() == page.pageId()).findFirst().orElseThrow();
+        assertThat(saved.name()).isEqualTo("Reading notes");
+        assertThat(saved.pageId()).isEqualTo(page.pageId());
+        assertThat(saved.revision()).isEqualTo(page.revision());
+        assertThat(renamed.pageId()).isEqualTo(page.pageId());
+        assertThat(reopened.messages(page.pageId(), 0, 50).messages()).extracting(ChatMessage::messageId)
+                .containsExactly(user.messageId(), assistant.messageId());
+        assertThat(reopened.messages(page.pageId(), 0, 50).messages()).extracting(ChatMessage::content)
+                .containsExactly("Keep this question", "Keep this answer");
+        assertThat(reopened.list().pages().stream().filter(item -> item.pageId() == other.pageId()).findFirst().orElseThrow().name())
+                .isEqualTo(other.name());
     }
     @Test void concurrentCreationAndSendsUseUniqueNamesAndStableOrdering() throws Exception {
         try (var pool = Executors.newFixedThreadPool(4)) {

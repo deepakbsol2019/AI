@@ -1,8 +1,9 @@
 package com.book.user;
 
-import com.book.help.AiHelpController;
-import com.book.help.ChatService;
-import com.book.help.ChatPdfExporter;
+import com.book.ai.controller.AiHelpController;
+import com.book.ai.service.ChatService;
+import com.book.ai.service.impl.ChatServiceImpl;
+import com.book.ai.service.impl.ChatPdfExporter;
 import com.book.tools.ServiceToolAccess;
 import com.book.user.service.SessionService;
 import com.book.user.service.TenantProvisioningService;
@@ -29,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AiHelpHttpTests {
     @Configuration
-    @Import({UserSecurityIntegrationTests.Config.class, AiHelpController.class, ChatService.class, ChatPdfExporter.class, ServiceToolAccess.class})
+    @Import({UserSecurityIntegrationTests.Config.class, AiHelpController.class, ChatServiceImpl.class, ChatPdfExporter.class, ServiceToolAccess.class})
     static class Config { }
     AnnotationConfigWebApplicationContext context;
     MockMvc mvc;
@@ -97,18 +98,36 @@ class AiHelpHttpTests {
                 .andExpect(status().isForbidden());
     }
 
-    @Test void logoutAndLaterAuthenticatedSessionRestoreTheSameSelectedPrivatePage() throws Exception {
-        mvc.perform(post("/api/ai-help/chat").param("pageId", Long.toString(pageId)).param("revision", "1")
+    @Test void renamePersistsAcrossSessionsWithoutChangingTheSelectedPageOrItsMessages() throws Exception {
+        var submitted = mvc.perform(post("/api/ai-help/chat").param("pageId", Long.toString(pageId)).param("revision", "1")
                 .header("Authorization", "Bearer " + access).cookie(csrfCookie).header("X-XSRF-TOKEN", csrf)
-                .contentType("text/plain;charset=UTF-8").content("Persistent message")).andExpect(status().isOk());
+                .contentType("text/plain;charset=UTF-8").content("Persistent message"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        long messageId = JsonMapper.builder().build().readTree(submitted.getContentAsString()).path("message").path("messageId").asLong();
+        mvc.perform(patch("/api/ai-help/pages/" + pageId).header("Authorization", "Bearer " + access)
+                .cookie(csrfCookie).header("X-XSRF-TOKEN", csrf).contentType("application/json")
+                .content("{\"name\":\"  Saved conversation  \"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pageId").value(pageId))
+                .andExpect(jsonPath("$.name").value("Saved conversation"));
+        for (String name : new String[]{"", "   "})
+            mvc.perform(patch("/api/ai-help/pages/" + pageId).header("Authorization", "Bearer " + access)
+                    .cookie(csrfCookie).header("X-XSRF-TOKEN", csrf).contentType("application/json")
+                    .content("{\"name\":\"" + name + "\"}"))
+                    .andExpect(status().isBadRequest());
         var sessions = context.getBean(SessionService.class); sessions.logout(issued.refreshToken());
         mvc.perform(get("/api/ai-help/pages").header("Authorization", "Bearer " + access)).andExpect(status().isUnauthorized());
         access = sessions.issue(identity).response().accessToken();
         mvc.perform(get("/api/ai-help/pages").header("Authorization", "Bearer " + access))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.lastSelectedPageId").value(pageId))
+                .andExpect(jsonPath("$.pages[0].pageId").value(pageId))
+                .andExpect(jsonPath("$.pages[0].name").value("Saved conversation"))
                 .andExpect(jsonPath("$.pages[0].messages").doesNotExist());
         mvc.perform(get("/api/ai-help/pages/"+pageId+"/messages").header("Authorization", "Bearer " + access))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.messages[0].content").value("Persistent message"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pageId").value(pageId))
+                .andExpect(jsonPath("$.revision").value(1)).andExpect(jsonPath("$.messages.length()").value(1))
+                .andExpect(jsonPath("$.messages[0].messageId").value(messageId))
+                .andExpect(jsonPath("$.messages[0].pageId").value(pageId))
+                .andExpect(jsonPath("$.messages[0].content").value("Persistent message"));
     }
 
     @Test void superUserHasFullOwnChatAccessWithoutExplicitRolePermissionGrants() throws Exception {

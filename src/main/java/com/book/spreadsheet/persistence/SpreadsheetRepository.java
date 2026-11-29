@@ -40,6 +40,7 @@ public class SpreadsheetRepository {
     public Reservation reserve(long tenant, long user, String fileName, String canonicalName, String format) {
         if (tenant <= 0 || user <= 0 || canonicalName == null || canonicalName.isBlank() || canonicalName.length() > 255)
             throw invalid("Choose a valid spreadsheet filename.");
+        jdbc.queryForList("SELECT user_id FROM users WHERE user_id=? FOR UPDATE",Long.class,user);
         if (jdbc.queryForObject("SELECT COUNT(*) FROM pdf_file_details WHERE tenant_id=? AND LOWER(TRIM(book_name))=LOWER(TRIM(?))", Long.class, tenant, canonicalName) > 0
                 || jdbc.queryForObject("SELECT COUNT(*) FROM spreadsheet_file_details WHERE tenant_id=? AND canonical_name=LOWER(TRIM(?))", Long.class, tenant, canonicalName) > 0)
             throw duplicate();

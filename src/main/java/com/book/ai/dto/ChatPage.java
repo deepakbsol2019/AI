@@ -1,4 +1,4 @@
-package com.book.help;
+package com.book.ai.dto;
 
 import java.time.Instant;
 

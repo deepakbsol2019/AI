@@ -1,4 +1,4 @@
-package com.book.search.tool;
+package com.book.ai.tools;
 
 /** Shared annotation constants keep the complete search contract visible in the generated tool schema. */
 public final class BookSearchToolMetadata {

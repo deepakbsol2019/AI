@@ -1,6 +1,11 @@
-package com.book.help;
+package com.book.ai.service.impl;
+
+import com.book.ai.dto.ChatPage;
+import com.book.ai.dto.ChatMessage;
+import com.book.ai.service.ChatService;
 
 import com.book.tools.ServiceToolAccess;
+import com.book.tools.ToolCaller;
 import com.book.user.security.UserPrincipal;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
@@ -20,16 +25,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Private owner-and-tenant conversations. No provider or support workflow is executed here. */
+/** Owner-and-tenant persistence; provider orchestration remains in the support service. */
 @Service
-public class ChatService {
-    public record Pages(List<ChatPage> pages, Long lastSelectedPageId) { }
-    public record Messages(long pageId, long revision, List<ChatMessage> messages, int number,
-            int size, long totalElements, int totalPages, boolean hasOlder) { }
-    public record Submission(long pageId, ChatMessage message, String acknowledgment,
-            String assistantStatus, long revision) { }
-    public record Deleted(Long lastSelectedPageId) { }
-    public record Export(String filename, byte[] bytes) { }
+public class ChatServiceImpl implements ChatService {
     private record Preference(Long selected, long nextNumber) { }
     private static final RowMapper<ChatPage> PAGE = (rs, row) -> new ChatPage(rs.getLong("page_id"),
             rs.getString("name"), rs.getString("description"), rs.getTimestamp("created_at").toInstant(),
@@ -43,7 +41,7 @@ public class ChatService {
     private final ChatPdfExporter pdf;
     private final TransactionTemplate transaction;
 
-    public ChatService(JdbcTemplate jdbc, ServiceToolAccess access, Clock clock,
+    public ChatServiceImpl(JdbcTemplate jdbc, ServiceToolAccess access, Clock clock,
             ChatPdfExporter pdf, PlatformTransactionManager manager) {
         this.jdbc = jdbc; this.access = access; this.clock = clock; this.pdf = pdf;
         this.transaction = new TransactionTemplate(manager);
@@ -156,6 +154,54 @@ public class ChatService {
         });
     }
 
+    /** Serializes a support transition/tool with Clean/Delete without holding locks during model calls. */
+    @Override
+    public <T> T inConversation(long pageId, long revision, java.util.function.Supplier<T> operation) {
+        UserPrincipal actor = access.require("POST", "/api/ai-help/chat");
+        return tx(ignored -> {
+            lockPreference(actor);
+            requireRevision(page(actor, pageId, true), revision);
+            return operation.get();
+        });
+    }
+
+    @Override
+    public long advanceRevision(long pageId,long revision) {
+        UserPrincipal actor=access.require("POST","/api/ai-support/pages/"+pageId+"/recover");
+        return tx(ignored->{
+            lockPreference(actor);
+            requireRevision(page(actor,pageId,true),revision);
+            if(revision==Long.MAX_VALUE)throw conflict("This conversation cannot allocate another revision.");
+            jdbc.update("UPDATE ai_chat_pages SET revision=revision+1,updated_at=? WHERE page_id=?",now(),pageId);
+            return revision+1;
+        });
+    }
+
+    /**
+     * Completes only the already-authorized request after its committed mutation revoked that request's session.
+     * Not an endpoint or a model tool. Identity must still match the server-established security and tenant contexts;
+     * page ownership/revision remain mandatory. No caller-supplied assistant content is accepted.
+     */
+    @Override
+    public <T> T recordConfirmedMutation(long pageId,long revision,
+            Function<java.util.function.Supplier<ChatMessage>,T> persistReceipt) {
+        UserPrincipal actor=ToolCaller.require();
+        if(persistReceipt==null)throw invalid("A committed-operation receipt callback is required.");
+        return tx(ignored->{
+            lockPreference(actor);
+            requireRevision(page(actor,pageId,true),revision);
+            ChatMessage[] appended=new ChatMessage[1];
+            Thread owner=Thread.currentThread();boolean[] active={true};
+            try {
+                return persistReceipt.apply(()->{
+                    if(!active[0] || Thread.currentThread()!=owner)throw new IllegalStateException("The receipt append is limited to its locked transaction.");
+                    if(appended[0]==null)appended[0]=append(pageId,"ASSISTANT",CONFIRMED_MUTATION_RECEIPT,null);
+                    return appended[0];
+                });
+            } finally {active[0]=false;}
+        });
+    }
+
     public ChatPage clean(long pageId, long revision) {
         UserPrincipal actor = access.require("DELETE", "/api/ai-help/pages/" + pageId + "/messages");
         return tx(ignored -> {
@@ -236,7 +282,7 @@ public class ChatService {
     }
     private Timestamp now() { return Timestamp.from(clock.instant().truncatedTo(ChronoUnit.MICROS)); }
     private static void requireRevision(ChatPage page, long revision) {
-        if (revision != page.revision()) throw conflict("This chat changed after a clean operation. Reload it before sending or removing messages.");
+        if (revision != page.revision()) throw conflict("This chat changed after recovery or a Clean operation. Reload it before sending or removing messages.");
     }
     private static String requestKey(String value) {
         if (value == null || value.isBlank()) return null;

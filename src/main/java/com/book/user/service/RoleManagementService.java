@@ -17,17 +17,25 @@ public class RoleManagementService {
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.beans.factory.ObjectProvider<com.book.tools.ServiceToolAccess> toolAccess;
 
-    @org.springframework.ai.tool.annotation.Tool(name = "inspectRoles", description = "Read roles and their explicit grants in the signed-in user's own tenant. Retains current role-view authorization; does not change access.")
+    @org.springframework.ai.tool.annotation.Tool(name = "inspectRoles", description = "Read roles and their explicit grants in an authorized tenant. Omit tenantId for the signed-in user's tenant. Another tenant requires existing SUPER_USER policy. Retains current role-view authorization; does not change access.")
     @Transactional
-    public List<Role> inspectRoles() {
-        return list(toolAccess.getObject().require("GET", "/api/user/roles"), null);
+    public List<Role> inspectRoles(
+            @org.springframework.ai.tool.annotation.ToolParam(description = "Optional authorized tenant ID; omit for the current tenant.",required=false) Long tenantId) {
+        return list(toolAccess.getObject().require("GET", "/api/user/roles"), tenantId);
     }
 
-    @org.springframework.ai.tool.annotation.Tool(name = "inspectPermissionCatalog", description = "Read available permissions, prerequisites and endpoint routes for authorized role troubleshooting in the current tenant.")
     @Transactional
-    public Catalog inspectPermissionCatalog() {
-        return catalog(toolAccess.getObject().require("GET", "/api/user/roles/catalog"), null);
+    public List<Role> inspectRoles() { return inspectRoles(null); }
+
+    @org.springframework.ai.tool.annotation.Tool(name = "inspectPermissionCatalog", description = "Read available permissions, prerequisites and endpoint routes for authorized role troubleshooting. Omit tenantId for the current tenant; another tenant requires existing SUPER_USER policy.")
+    @Transactional
+    public Catalog inspectPermissionCatalog(
+            @org.springframework.ai.tool.annotation.ToolParam(description = "Optional authorized tenant ID; omit for the current tenant.",required=false) Long tenantId) {
+        return catalog(toolAccess.getObject().require("GET", "/api/user/roles/catalog"), tenantId);
     }
+
+    @Transactional
+    public Catalog inspectPermissionCatalog() { return inspectPermissionCatalog(null); }
 
     private final JdbcTemplate jdbc;
     private final AuthorizationService authorization;

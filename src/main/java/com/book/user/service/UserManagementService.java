@@ -24,15 +24,19 @@ public class UserManagementService {
         return details(toolAccess.getObject().require("GET", "/api/user/users/" + userId), userId);
     }
 
-    @org.springframework.ai.tool.annotation.Tool(name = "findUsers", description = "Find users within the authenticated manager's permitted tenant scope for account troubleshooting. Applies existing user-view permissions, filtering and pagination.")
+    @org.springframework.ai.tool.annotation.Tool(name = "findUsers", description = "Find users within the authenticated manager's permitted tenant scope for account troubleshooting. Applies existing user-view permissions, filtering and pagination. An optional tenant filter requires the same existing SUPER_USER cross-tenant policy as the application.")
     @Transactional(readOnly=true)
     public Page findUsers(
             @org.springframework.ai.tool.annotation.ToolParam(description = "Optional username or display-name search text.", required = false) String search,
             @org.springframework.ai.tool.annotation.ToolParam(description = "Account-status filter accepted by user management, for example ACTIVE.") String status,
             @org.springframework.ai.tool.annotation.ToolParam(description = "Zero-based result page.") int page,
-            @org.springframework.ai.tool.annotation.ToolParam(description = "Number of results per page, 1 to 100.") int size) {
-        return list(toolAccess.getObject().require("GET", "/api/user/users"), search, status, null, page, size);
+            @org.springframework.ai.tool.annotation.ToolParam(description = "Number of results per page, 1 to 100.") int size,
+            @org.springframework.ai.tool.annotation.ToolParam(description = "Optional authorized tenant filter. Omit for the existing permitted scope.",required=false) Long tenantId) {
+        return list(toolAccess.getObject().require("GET", "/api/user/users"), search, status, tenantId, page, size);
     }
+
+    @Transactional(readOnly=true)
+    public Page findUsers(String search,String status,int page,int size) { return findUsers(search,status,page,size,null); }
 
     final JdbcTemplate jdbc; final AuthorizationService auth; final Clock clock;
     public UserManagementService(JdbcTemplate jdbc,AuthorizationService auth,Clock clock){this.jdbc=jdbc;this.auth=auth;this.clock=clock;}

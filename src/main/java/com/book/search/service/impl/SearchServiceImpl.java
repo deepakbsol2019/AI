@@ -25,7 +25,7 @@ import com.book.entity.BookDetails;
 import com.book.entity.TopicDetails;
 import com.book.search.repository.BookSearchQueryRepository;
 import com.book.search.service.SearchService;
-import com.book.search.tool.BookSearchToolMetadata;
+import com.book.ai.tools.BookSearchToolMetadata;
 import com.book.tools.ServiceToolAccess;
 
 @Service

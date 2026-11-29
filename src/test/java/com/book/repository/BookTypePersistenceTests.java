@@ -9,7 +9,7 @@ import com.book.dto.BookSearchResponse.BookResult;
 import com.book.entity.AuthorDetails;
 import com.book.entity.BookDetails;
 import com.book.extraction.BookMetadataExtractionService;
-import com.book.extraction.BookPageAnalyzer;
+import com.book.ai.service.impl.BookPageAnalyzer;
 import com.book.search.repository.BookSearchQueryRepository;
 import com.book.search.service.impl.SearchServiceImpl;
 import jakarta.persistence.EntityManager;

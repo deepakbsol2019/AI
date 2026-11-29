@@ -49,6 +49,8 @@ public class BookUploadStatusService {
         if (originalFileName == null || originalFileName.isBlank()) {
             throw new IllegalArgumentException("The original upload filename is required.");
         }
+        Long uploader=TenantContext.currentUserId();
+        if(uploader!=null)statuses.lockUploaderStorage(uploader);
         BookUploadStatus status = new BookUploadStatus();
         status.setFileName(originalFileName);
         status.setUploadedBy(TenantContext.currentUserId());

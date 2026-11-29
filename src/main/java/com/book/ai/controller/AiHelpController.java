@@ -1,4 +1,7 @@
-package com.book.help;
+package com.book.ai.controller;
+
+import com.book.ai.dto.ChatPage;
+import com.book.ai.service.ChatService;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;

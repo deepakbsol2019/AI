@@ -11,6 +11,7 @@ import com.book.user.security.TenantContext;
 /** Single filesystem boundary. Tenant IDs are server-issued positive longs, never path fragments. */
 @Component
 public class TenantStoragePaths {
+    private static final java.util.Set<String> DOCUMENT_TYPES=java.util.Set.of("PDF","CSV","XLSX","XLS");
     private final Path base;
     public TenantStoragePaths(@Value("${app.topic-pdf.storage-root:C:/workspace/backend/Book_Search/upload-pdf}") String configured) {
         if (configured == null || configured.isBlank() || !Path.of(configured).isAbsolute())
@@ -34,13 +35,19 @@ public class TenantStoragePaths {
     public Path currentRoot() { return provision(TenantContext.requireTenantId()); }
     /** Common path for new writes; persisted legacy locators remain readable without reconstruction. */
     public Path documentDirectory(long tenantId,long userId,String validatedType,String bookName) throws IOException {
-        if(userId<=0)throw new IllegalArgumentException("A positive trusted uploader ID is required.");
-        String type=validatedType==null?"":validatedType.toUpperCase(java.util.Locale.ROOT);
-        if(!java.util.Set.of("PDF","CSV","XLSX","XLS").contains(type))throw new IllegalArgumentException("A validated supported document format is required.");
-        Path folder=provision(tenantId).resolve(type).resolve(Long.toString(userId)).resolve(folderName(bookName));
+        Path folder=documentDirectoryLocation(tenantId,userId,validatedType,bookName);
+        provision(tenantId);
         createSafeDirectories(folder);
         return requirePath(tenantId,folder);
     }
+    /** Resolve the same upload directory without creating it, including during deletion/retry. */
+    public Path documentDirectoryLocation(long tenantId,long userId,String validatedType,String bookName) {
+        if(userId<=0)throw new IllegalArgumentException("A positive trusted uploader ID is required.");
+        String type=validatedType==null?"":validatedType.toUpperCase(java.util.Locale.ROOT);
+        if(!DOCUMENT_TYPES.contains(type))throw new IllegalArgumentException("A validated supported document format is required.");
+        return tenantPath(tenantId).resolve(type).resolve(Long.toString(userId)).resolve(folderName(bookName));
+    }
+    public static boolean isDocumentType(String type){return type!=null && DOCUMENT_TYPES.contains(type.toUpperCase(java.util.Locale.ROOT));}
     public void requireWritable(long tenantId) {
         if(Files.exists(marker(tenantId),LinkOption.NOFOLLOW_LINKS))
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Tenant storage is locked for deletion cleanup.");
@@ -66,6 +73,17 @@ public class TenantStoragePaths {
         if(!candidate.startsWith(root)) throw new IOException("File is outside tenant storage.");
         checkAncestors(candidate);
         if(!candidate.toRealPath().startsWith(root.toRealPath(LinkOption.NOFOLLOW_LINKS))) throw new IOException("File resolves outside tenant storage.");
+        return candidate;
+    }
+    /** Validate deletion/retry locators even when their tenant directory has already disappeared. */
+    public Path requireDeletionPath(long tenantId,Path path) throws IOException {
+        Path root=tenantPath(tenantId), candidate=path.toAbsolutePath().normalize();
+        if(!candidate.startsWith(root))throw new IOException("File is outside tenant storage.");
+        Path existing=candidate;
+        while(existing!=null && !Files.exists(existing,LinkOption.NOFOLLOW_LINKS))existing=existing.getParent();
+        if(existing==null)throw new IOException("Storage has no accessible ancestor.");
+        checkAncestors(existing);
+        if(existing.startsWith(root))requirePath(tenantId,existing);
         return candidate;
     }
     public Path readableFile(long tenantId,String stored) throws IOException {

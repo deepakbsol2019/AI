@@ -21,7 +21,7 @@ import com.book.dto.BookExtractionResult;
 import com.book.dto.UploadFileDtlsDto;
 import com.book.entity.TopicDetails;
 import com.book.extraction.BookMetadataExtractionService;
-import com.book.extraction.BookPageAnalyzer;
+import com.book.ai.service.impl.BookPageAnalyzer;
 import com.book.offset.BookPageOffsetResult;
 import com.book.offset.BookPageOffsetService;
 import com.book.offset.ChapterOpeningDetector;

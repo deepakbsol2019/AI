@@ -22,7 +22,7 @@ import com.book.entity.BookUploadStatus;
 import com.book.entity.TopicDetails;
 import com.book.repository.TopicDetailsRepository;
 import com.book.extraction.BookMetadataExtractionService;
-import com.book.extraction.BookPageAnalyzer;
+import com.book.ai.service.impl.BookPageAnalyzer;
 import com.book.offset.BookPageOffsetResult;
 import com.book.offset.BookPageOffsetService;
 import com.book.offset.ChapterDetection;

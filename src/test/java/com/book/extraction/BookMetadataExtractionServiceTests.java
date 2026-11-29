@@ -1,5 +1,7 @@
 package com.book.extraction;
 
+import com.book.ai.service.impl.BookPageAnalyzer;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;

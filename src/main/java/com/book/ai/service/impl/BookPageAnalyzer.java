@@ -1,4 +1,7 @@
-package com.book.extraction;
+package com.book.ai.service.impl;
+
+import com.book.ai.service.BookPageAnalysisService;
+import com.book.extraction.UnusableContentsException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +23,7 @@ import com.book.dto.PdfTopicBatchExtraction;
 import com.book.constants.ContentsHeading;
 
 @Service
-public class BookPageAnalyzer {
+public class BookPageAnalyzer implements BookPageAnalysisService {
     private static final Logger logger = LoggerFactory.getLogger(BookPageAnalyzer.class);
     private final ChatClient chatClient;
     private final Resource systemInstructions;

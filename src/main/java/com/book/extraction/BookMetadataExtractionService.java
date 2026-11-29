@@ -1,5 +1,7 @@
 package com.book.extraction;
 
+import com.book.ai.service.BookPageAnalysisService;
+
 import java.io.IOException;
 import java.util.UUID;
 import java.util.List;
@@ -29,10 +31,10 @@ import com.book.user.security.TenantContext;
 public class BookMetadataExtractionService {
     private static final int PAGE_BATCH_SIZE = 5;
     private static final Logger logger = LoggerFactory.getLogger(BookMetadataExtractionService.class);
-    private final BookPageAnalyzer analyzer;
+    private final BookPageAnalysisService analyzer;
     private final BookDetailsRepository bookRepository;
     private final ObjectMapper objectMapper;
-    public BookMetadataExtractionService(BookPageAnalyzer analyzer, BookDetailsRepository bookRepository,
+    public BookMetadataExtractionService(BookPageAnalysisService analyzer, BookDetailsRepository bookRepository,
             ObjectMapper objectMapper) {
         this.analyzer = analyzer;
         this.bookRepository = bookRepository;

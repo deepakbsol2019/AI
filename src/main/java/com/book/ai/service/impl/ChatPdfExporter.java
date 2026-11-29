@@ -1,4 +1,7 @@
-package com.book.help;
+package com.book.ai.service.impl;
+
+import com.book.ai.dto.ChatPage;
+import com.book.ai.dto.ChatMessage;
 
 import java.awt.Font;
 import java.io.ByteArrayOutputStream;
