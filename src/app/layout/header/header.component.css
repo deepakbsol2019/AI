@@ -1,7 +1,6 @@
 :host {
   display: block;
 }
-.ai-help-trigger,
 .home-trigger {
   width: 42px;
   height: 42px;
@@ -173,7 +172,6 @@
     font-size: 0.72rem;
     gap: 0.35rem;
   }
-  .ai-help-trigger,
   .home-trigger {
     padding: 0;
   }

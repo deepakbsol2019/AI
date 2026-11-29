@@ -34,6 +34,24 @@ describe('SpreadsheetApiService', () => {
       .flush({ rows: [], rowNumbers: [] });
   });
 
+  it('retrieves complete stored JSON through browser-authenticated file and sheet routes without pagination', () => {
+    const received = vi.fn();
+    api.jsonData(101).subscribe(received);
+    const file = http.expectOne('/api/spreadsheets/101/data');
+    expect(file.request.method).toBe('GET');
+    expect(file.request.responseType).toBe('text');
+    expect(file.request.params.keys()).toEqual([]);
+    file.flush('{"fileId":101,"sheets":[{"sheetId":203,"rows":[]}]}');
+    expect(received).toHaveBeenCalledWith('{"fileId":101,"sheets":[{"sheetId":203,"rows":[]}]}');
+    api.jsonData(101, 203).subscribe();
+    const sheet = http.expectOne('/api/spreadsheets/101/sheets/203/data');
+    expect(sheet.request.responseType).toBe('text');
+    expect(sheet.request.body).toBeNull();
+    expect(sheet.request.params.keys()).toEqual([]);
+    sheet.flush('{"sheetId":203,"rows":[]}');
+    http.expectNone((request) => request.url.includes('/internal/'));
+  });
+
   it('uses distinct original-file and already-extracted-sheet binary routes with response headers', () => {
     const received = vi.fn();
     api.downloadFile(101).subscribe(received);

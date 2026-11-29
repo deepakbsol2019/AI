@@ -10,6 +10,15 @@ export const USER_ROUTES: Routes = [
     component: UserComponent,
     children: [
       {
+        path: 'assistant',
+        title: 'Assistant settings',
+        canMatch: [authGuard],
+        loadComponent: () =>
+          import('../assistant/assistant-settings.component').then(
+            (m) => m.AssistantSettingsComponent,
+          ),
+      },
+      {
         path: 'uploads',
         title: 'My Uploads',
         canMatch: [authGuard],

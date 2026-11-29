@@ -1,6 +1,51 @@
 :host {
   display: contents;
 }
+.json-dialog {
+  padding: 0;
+  width: min(1000px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+  height: min(80dvh, 800px);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1rem 3rem #0003;
+}
+.json-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.json-dialog::backdrop {
+  background: #10243b99;
+}
+.json-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.json-header > div {
+  min-width: 0;
+}
+.json-header .btn {
+  flex-shrink: 0;
+}
+.json-content {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.3rem;
+}
+.json-content pre {
+  margin: 0;
+  min-height: 100%;
+  white-space: pre;
+  tab-size: 2;
+}
 .spreadsheet-dialog {
   padding: 0;
   width: min(1200px, calc(100vw - 1rem));

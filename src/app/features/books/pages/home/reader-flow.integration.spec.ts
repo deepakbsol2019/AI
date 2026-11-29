@@ -5,6 +5,8 @@ import { provideRouter } from '@angular/router';
 import { PdfReaderService } from '../../data-access/pdf-reader.service';
 import type { Book, BookSearchResponse } from '../../models/book.models';
 import { HomeComponent } from './home.component';
+import { AssistantWorkspaceService } from '../../../assistant/assistant-workspace.service';
+import type { AssistantStep } from '../../../assistant/assistant-api.service';
 
 const book: Book = {
   bookId: 5,
@@ -90,6 +92,126 @@ describe('Reader origin and Back state', () => {
     TestBed.inject(HttpTestingController).verify();
     vi.restoreAllMocks();
   });
+
+  const assistantStep = (actionKey: string): AssistantStep => ({
+    id: 9,
+    stepNo: 1,
+    actionKey,
+    actionVersion: 1,
+    executor: 'FRONTEND',
+    arguments: { bookId: 5 },
+    status: 'RUNNING',
+  });
+  it('opens only the requested actual PDF through the assistant bridge and waits for its loaded viewer', async () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/search/books?size=5').flush(results(0, 5));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    let completed = false;
+    const work = TestBed.inject(AssistantWorkspaceService)
+      .execute(assistantStep('VIEW_PDF'), 41)
+      .then(() => {
+        completed = true;
+      });
+    http.expectOne('/api/assistant/books/5?runId=41&stepId=9').flush(book);
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        const requests = http.match('/api/read/book?bookId=5');
+        expect(requests).toHaveLength(1);
+        expect(completed).toBe(false);
+        requests[0].flush(new Blob(['%PDF-assistant'], { type: 'application/pdf' }));
+      },
+      { timeout: 10000 },
+    );
+    await fixture.whenStable();
+    await work;
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.reader-dialog')
+        ?.open,
+    ).toBe(true);
+    expect(fixture.nativeElement.querySelector('.topics-dialog')).toBeNull();
+    expect(completed).toBe(true);
+    const workspace = TestBed.inject(AssistantWorkspaceService);
+    expect(workspace.selectedBookId()).toBe(book.bookId);
+    expect(workspace.pageContext()?.pageTitle).toBe('PDF viewer');
+    http.expectNone((request) => request.url.includes('/read/topics'));
+  }, 30000);
+
+  it('rejects a PDF action if its own viewer closes before loading and clears its selection', async () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/search/books?size=5').flush(results(0, 5));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const workspace = TestBed.inject(AssistantWorkspaceService);
+    const work = workspace.execute(assistantStep('VIEW_PDF'), 41);
+    const rejected = expect(work).rejects.toThrow('did not finish opening');
+    http.expectOne('/api/assistant/books/5?runId=41&stepId=9').flush(book);
+    let readRequest: ReturnType<HttpTestingController['expectOne']> | undefined;
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        const requests = http.match('/api/read/book?bookId=5');
+        expect(requests).toHaveLength(1);
+        readRequest = requests[0];
+        const dialog = fixture.nativeElement.querySelector('.reader-dialog') as HTMLDialogElement;
+        expect(dialog?.open).toBe(true);
+        dialog.close();
+      },
+      { timeout: 10000 },
+    );
+    await rejected;
+    expect(readRequest?.cancelled).toBe(true);
+    expect(workspace.selectedBookId()).toBeNull();
+    expect(workspace.activity()).toBe('');
+  }, 30000);
+  it('shows topics through the registered handler without opening an unrelated PDF', async () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/search/books?size=5').flush(results(0, 5));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const work = TestBed.inject(AssistantWorkspaceService).execute(
+      assistantStep('SHOW_TOPICS'),
+      41,
+    );
+    http.expectOne('/api/assistant/books/5?runId=41&stepId=9').flush(book);
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.topics-dialog')
+            ?.open,
+        ).toBe(true);
+      },
+      { timeout: 10000 },
+    );
+    await work;
+    expect(fixture.nativeElement.querySelector('.reader-dialog')).toBeNull();
+    http.expectNone((request) => request.url.startsWith('/api/read/'));
+  }, 30000);
+  it('opens the selected real book record without a stale initial search replacing it', async () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const initial = http.expectOne('/api/search/books?size=5');
+    fixture.detectChanges();
+    const work = TestBed.inject(AssistantWorkspaceService).execute(assistantStep('OPEN_BOOK'), 41);
+    http.expectOne('/api/assistant/books/5?runId=41&stepId=9').flush(book);
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-book-id="5"]')).not.toBeNull();
+      },
+      { timeout: 10000 },
+    );
+    await work;
+    expect(initial.cancelled).toBe(true);
+    expect(fixture.componentInstance.results()?.books.map((item) => item.bookId)).toEqual([5]);
+    expect(fixture.nativeElement.querySelector('.topics-dialog,.reader-dialog')).toBeNull();
+    http.expectNone((request) => request.url.startsWith('/api/read/'));
+  }, 30000);
 
   it('keeps the originating popup mounted through selected/individual reading and returns to the same results', async () => {
     const fixture = TestBed.createComponent(HomeComponent);

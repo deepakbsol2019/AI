@@ -1,0 +1,185 @@
+<div #floating class="assistant-floating">
+  @if (assistant.capabilities()?.available) {
+    @if (assistant.opened()) {
+      <section
+        class="assistant-panel"
+        [class.minimized]="assistant.minimized()"
+        aria-label="AI assistant"
+      >
+        <header>
+          <strong
+            >AI assistant <small>{{ assistant.pageContext().pageTitle }}</small></strong
+          >
+          <span class="assistant-status" role="status">{{
+            assistant.busy() ? 'Working…' : state(assistant.run()?.status)
+          }}</span>
+          @if (assistant.capabilities()?.manage) {
+            <a
+              routerLink="/user/assistant"
+              aria-label="Assistant settings"
+              title="Assistant settings"
+              >⚙</a
+            >
+          }
+          @if (assistant.minimized()) {
+            <button
+              type="button"
+              (click)="assistant.restore()"
+              aria-label="Restore assistant"
+              title="Restore"
+            >
+              ▢
+            </button>
+          } @else {
+            <button
+              type="button"
+              (click)="assistant.minimize()"
+              aria-label="Minimize assistant"
+              title="Minimize"
+            >
+              −
+            </button>
+          }
+          <button
+            type="button"
+            (click)="assistant.close()"
+            aria-label="Close assistant"
+            title="Close"
+          >
+            ×
+          </button>
+        </header>
+        @if (!assistant.minimized()) {
+          @if (assistant.pageContext().activeTab; as tab) {
+            <p class="assistant-context" aria-label="Current page context">{{ tab }}</p>
+          }
+          <div
+            class="assistant-feed"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            aria-label="Assistant request and execution feedback"
+          >
+            @for (message of assistant.messages(); track $index) {
+              <p class="assistant-message" [class.user-message]="message.kind === 'user'">
+                <strong>{{ message.kind === 'user' ? 'You' : 'Assistant' }}</strong><span>{{
+                  message.text
+                }}</span>
+              </p>
+            } @empty {
+              <p class="assistant-welcome">{{ assistant.welcome() }}</p>
+            }
+            @if (assistant.run(); as run) {
+              @if (run.progress?.length) {
+                <ol class="assistant-progress" aria-label="Live action progress">
+                  @for (event of run.progress; track event.sequence) {
+                    <li [class.progress-current]="$last && assistant.busy()">
+                      {{ event.message }}
+                    </li>
+                  }
+                </ol>
+              }
+              @if (run.steps.length) {
+                <ol class="assistant-steps" aria-label="Execution progress">
+                  @for (step of run.steps; track step.id) {
+                    <li>
+                      {{ label(step.actionKey) }} <small>{{ state(step.status) }}</small>
+                    </li>
+                  }
+                </ol>
+              }
+              @if (run.status === 'WAITING_USER' && run.choices?.length) {
+                <div class="assistant-choices" aria-label="Choose the requested book">
+                  @for (book of run.choices; track book.bookId) {
+                    <button
+                      type="button"
+                      [disabled]="assistant.busy()"
+                      (click)="assistant.choose(book.bookId)"
+                    >
+                      {{ book.bookName }} <small>Book {{ book.bookId }}</small>
+                    </button>
+                  }
+                </div>
+              }
+              @if (run.results?.length && !run.choices?.length) {
+                <ul aria-label="Matching books">
+                  @for (book of run.results; track book.bookId) {
+                    <li>
+                      {{ book.bookName }} <small>Book {{ book.bookId }}</small>
+                    </li>
+                  }
+                </ul>
+              }
+              @if (run.history.length) {
+                <ul class="assistant-completed" aria-label="Completed actions">
+                  @for (action of run.history; track action.stepId) {
+                    <li>✓ {{ action.actionLabel }}</li>
+                  }
+                </ul>
+              }
+            }
+            @if (assistant.busy()) {
+              <p class="assistant-working" role="status">
+                <span class="assistant-spinner" aria-hidden="true"></span>
+                {{
+                  assistant.activity() ||
+                    (assistant.run()
+                      ? 'Waiting for the next action update…'
+                      : 'Submitting your request…')
+                }}
+              </p>
+            }
+            @if (assistant.error()) {
+              <div class="assistant-error" role="alert">
+                {{ assistant.error()
+                }}<button type="button" [disabled]="assistant.busy()" (click)="assistant.retry()">
+                  Retry / refresh status
+                </button>
+              </div>
+            }
+          </div>
+          <form (ngSubmit)="assistant.submit()" class="assistant-composer">
+            <label class="visually-hidden" for="assistant-request">Your request</label>
+            <textarea
+              id="assistant-request"
+              name="request"
+              [ngModel]="assistant.draft()"
+              (ngModelChange)="assistant.draft.set($event)"
+              rows="3"
+              maxlength="8000"
+              placeholder="Ask to search or open a book…"
+            ></textarea>
+            <button type="submit" [disabled]="!assistant.canSend()">Send</button>
+          </form>
+          @if (
+            !assistant.busy() &&
+            assistant.run() &&
+            ['PENDING', 'RUNNING', 'WAITING_USER'].includes(assistant.run()!.status)
+          ) {
+            <div class="d-flex justify-content-end">
+              <button type="button" class="assistant-cancel" (click)="assistant.retry()">
+                Refresh status
+              </button>
+              <button type="button" class="assistant-cancel" (click)="assistant.cancelRun()">
+                Cancel run
+              </button>
+            </div>
+          }
+        }
+      </section>
+    }
+    <button
+      type="button"
+      class="assistant-launcher"
+      (click)="assistant.opened() ? assistant.close() : assistant.open()"
+      [attr.aria-expanded]="assistant.opened()"
+      aria-label="Open AI assistant"
+      title="AI assistant"
+    >
+      <span aria-hidden="true">AI</span>
+      @if (assistant.busy()) {
+        <span class="launcher-working" aria-label="Assistant working"></span>
+      }
+    </button>
+  }
+</div>

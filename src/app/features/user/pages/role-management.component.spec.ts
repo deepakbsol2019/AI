@@ -251,4 +251,40 @@ describe('Organization role management', () => {
     component.toggle(catalog.permissions[0], { target: { checked: false } } as unknown as Event);
     expect(component.selected().size).toBe(0);
   });
+  it('shows assistant permissions in the existing grant list and preserves their assistant-use prerequisite', async () => {
+    const use = {
+      permissionId: 101,
+      code: 'ASSISTANT.USE',
+      name: 'Use assistant',
+      prerequisiteId: null,
+      routes: [],
+    };
+    const pdf = {
+      permissionId: 102,
+      code: 'ASSISTANT.VIEW_PDF',
+      name: 'Open PDFs with assistant',
+      prerequisiteId: 101,
+      routes: [],
+    };
+    api.catalog.mockReturnValue(
+      of({
+        tenantId: 10,
+        superUser: true,
+        canCreate: true,
+        canEdit: true,
+        canAssign: true,
+        permissions: [use, pdf],
+      }),
+    );
+    const fixture = await page();
+    const component = fixture.componentInstance;
+    component.newRole();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('ASSISTANT.USE');
+    expect(fixture.nativeElement.textContent).toContain('ASSISTANT.VIEW_PDF');
+    component.toggle(pdf, { target: { checked: true } } as unknown as Event);
+    expect([...component.selected()]).toEqual([102, 101]);
+    component.toggle(use, { target: { checked: false } } as unknown as Event);
+    expect(component.selected().size).toBe(0);
+  });
 });

@@ -18,10 +18,12 @@ import { SpreadsheetViewComponent } from './spreadsheet-view.component';
           [pageView]="true"
           [initialSheetId]="sheetId()"
           [initialRowPage]="rowPage()"
+          [initialJsonScope]="jsonScope()"
+          [startReading]="true"
           (closed)="back()"
         />
       } @else {
-        <p role="alert">Choose a valid spreadsheet file.</p>
+        <p role="alert">Choose a valid spreadsheet file and worksheet.</p>
         <button type="button" class="btn btn-primary" (click)="back()">Back to library</button>
       }
     </main>
@@ -52,6 +54,7 @@ export class SpreadsheetPageComponent {
   });
   readonly file = computed<SpreadsheetFile | null>(() => {
     const fileId = Number(this.params().get('fileId'));
+    if (this.query().has('sheet') && this.sheetId() === null) return null;
     return Number.isSafeInteger(fileId) && fileId > 0
       ? {
           fileId,
@@ -72,6 +75,11 @@ export class SpreadsheetPageComponent {
   readonly rowPage = computed(() => {
     const value = Number(this.query().get('row'));
     return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  });
+  readonly jsonScope = computed<'file' | 'sheet'>(() => {
+    // Full Page preserves file intent explicitly; a direct sheet link is sheet-scoped.
+    if (this.query().get('jsonScope') === 'file') return 'file';
+    return this.sheetId() !== null ? 'sheet' : 'file';
   });
   back(): void {
     void this.router.navigateByUrl('/');

@@ -5,8 +5,8 @@
   [open]="pageView()"
   [class.file-preview]="activeSheet() !== null"
   aria-labelledby="spreadsheet-title"
-  (close)="close()"
-  (cancel)="close()"
+  (close)="viewerDialogClosed($event)"
+  (cancel)="viewerDialogClosed($event)"
 >
   <app-notifications />
   <header class="sheet-header">
@@ -35,16 +35,14 @@
     </div>
     <div class="sheet-actions">
       <button type="button" class="btn btn-outline-primary" (click)="back()">Back</button>
-      @if (!pageView()) {
-        <button
-          type="button"
-          class="btn btn-primary full-page-spreadsheet"
-          [disabled]="loading() || !details()"
-          (click)="openFullPage()"
-        >
-          Full Page
-        </button>
-      }
+      <button
+        type="button"
+        class="btn btn-primary full-page-spreadsheet"
+        [disabled]="loading() || !details() || !!error()"
+        (click)="openFullPage()"
+      >
+        Full Page
+      </button>
       <button
         type="button"
         class="btn btn-primary"
@@ -67,6 +65,20 @@
           Download Sheet
         </button>
       }
+      <button
+        type="button"
+        class="btn btn-outline-primary view-json-data"
+        [disabled]="
+          loading() ||
+          !details() ||
+          !!error() ||
+          jsonLoading() ||
+          (jsonScope() === 'sheet' && !activeSheet())
+        "
+        (click)="openJson()"
+      >
+        View JSON data
+      </button>
     </div>
   </header>
   <section
@@ -95,7 +107,9 @@
               (change)="selectSheet($event)"
             >
               @for (item of info.sheets; track item.sheetId) {
-                <option [value]="item.sheetId">{{ item.sheetIndex }}. {{ item.sheetName }}</option>
+                <option [value]="item.sheetId" [selected]="item.sheetId === sheet.sheetId">
+                  {{ item.sheetIndex }}. {{ item.sheetName }}
+                </option>
               }
             </select>
           } @else {
@@ -246,4 +260,47 @@
       }
     }
   </section>
+  @if (readingTarget(); as target) {
+    <app-spreadsheet-reader
+      [file]="target.file"
+      [sheetId]="target.sheetId"
+      (exited)="exitFullPage()"
+    />
+  }
+  <dialog
+    #jsonDialog
+    class="json-dialog"
+    aria-labelledby="spreadsheet-json-title"
+    aria-modal="true"
+    [attr.aria-busy]="jsonLoading()"
+    (cancel)="closeJson($event)"
+    (close)="jsonDialogClosed($event)"
+  >
+    <header class="sheet-header json-header">
+      <div>
+        <p class="eyebrow">STORED JSON DATA</p>
+        <h2 id="spreadsheet-json-title">{{ jsonTitle() }}</h2>
+      </div>
+      <button type="button" class="btn btn-primary" (click)="closeJson()" autofocus>Close</button>
+    </header>
+    <section class="json-content" aria-label="Stored spreadsheet JSON">
+      @if (jsonLoading()) {
+        <p role="status">Loading stored JSON data…</p>
+      } @else if (jsonError()) {
+        <div role="alert">
+          <p>{{ jsonError() }}</p>
+          <button type="button" class="btn btn-outline-primary" (click)="openJson()">
+            Try again
+          </button>
+        </div>
+      } @else {
+        @if (jsonEmpty()) {
+          <p role="status">No stored data rows were returned.</p>
+        }
+        @if (jsonText()) {
+          <pre tabindex="0" aria-label="JSON response"><code>{{ jsonText() }}</code></pre>
+        }
+      }
+    </section>
+  </dialog>
 </dialog>

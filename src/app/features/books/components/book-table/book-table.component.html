@@ -39,7 +39,7 @@
     </thead>
     <tbody>
       @for (book of books(); track book.bookId) {
-        <tr>
+        <tr [attr.data-book-id]="book.bookId" tabindex="-1">
           <td class="name-cell">
             <div class="book-identity">
               <span class="book-tile" aria-hidden="true"><app-icon name="book" /></span>
@@ -121,7 +121,12 @@
             </button>
           </td>
           <td class="action-cell">
-            <app-delete-upload kind="books" [fileId]="book.bookId" [filename]="book.bookName" (deleted)="deleted.emit()" />
+            <app-delete-upload
+              kind="books"
+              [fileId]="book.bookId"
+              [filename]="book.bookName"
+              (deleted)="deleted.emit()"
+            />
           </td>
         </tr>
       } @empty {

@@ -33,6 +33,12 @@ export class SpreadsheetApiService {
     });
   }
 
+  /** Stored JSON is received as text to preserve exact number tokens when formatting it. */
+  jsonData(fileId: number, sheetId?: number): Observable<string> {
+    const scope = sheetId === undefined ? '' : `/sheets/${sheetId}`;
+    return this.http.get(`${this.base}/${fileId}${scope}/data`, { responseType: 'text' });
+  }
+
   downloadFile(fileId: number): Observable<HttpResponse<Blob>> {
     return this.http.get(`${this.base}/${fileId}/download`, {
       responseType: 'blob',

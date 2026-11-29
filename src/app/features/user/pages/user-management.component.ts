@@ -605,6 +605,15 @@ type PageMode = 'list' | 'details' | 'create' | 'delete';
             <p>No assigned roles.</p>
           }
           @if (detail.user.canAssignRoles) {
+            @if (access.capabilities()?.canManageRoles) {
+              <p>
+                <a routerLink="/user/roles" [queryParams]="{ tenantId: detail.user.tenantId }"
+                  >Manage this tenant's role permissions</a
+                >
+                to grant or revoke assistant access and individual assistant actions, then assign
+                the appropriate role below.
+              </p>
+            }
             <fieldset [disabled]="working()">
               <legend>Change assigned roles</legend>
               @if (roleLoading()) {

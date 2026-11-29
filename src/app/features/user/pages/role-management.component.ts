@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, forkJoin } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -263,6 +263,7 @@ export class RoleManagementComponent {
   private readonly api = inject(RoleApiService);
   private readonly session = inject(AuthSessionService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder).nonNullable;
   readonly organizations = signal<{ tenantId: number; name: string }[]>([]);
@@ -292,6 +293,9 @@ export class RoleManagementComponent {
       this.organizations.set(
         await firstValueFrom(this.api.organizations().pipe(takeUntilDestroyed(this.destroyRef))),
       );
+      const requestedTenant = Number(this.route.snapshot.queryParamMap.get('tenantId'));
+      if (this.organizations().some((tenant) => tenant.tenantId === requestedTenant))
+        this.tenantId.set(requestedTenant);
       await this.load();
     } catch (error) {
       this.error.set(await apiErrorMessage(error));

@@ -187,16 +187,40 @@ a {
   border-color: #861b27 !important;
 }
 /* Shrink text containers, never let long labels force adjacent controls out of place. */
-app-application-layout, main, section, article, form, fieldset {
+app-application-layout,
+main,
+section,
+article,
+form,
+fieldset {
   min-width: 0;
 }
-.form-control, .form-select, textarea { max-width: 100%; }
-.table-responsive { max-width: 100%; overscroll-behavior: contain; }
-td, th { overflow-wrap: anywhere; }
-dialog { max-width: calc(100vw - 1rem); }
+.form-control,
+.form-select,
+textarea {
+  max-width: 100%;
+}
+.table-responsive {
+  max-width: 100%;
+  overscroll-behavior: contain;
+}
+td,
+th {
+  overflow-wrap: anywhere;
+}
+dialog {
+  max-width: calc(100vw - 1rem);
+}
 @media (max-width: 600px) {
-  .btn { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-  .pagination { flex-wrap: wrap; gap: .25rem; }
+  .btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pagination {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
 }
 .form-label {
   color: var(--ink);
@@ -372,4 +396,9 @@ dialog::backdrop {
   .table > thead > tr > th {
     padding: 0.85rem;
   }
+}
+
+/* Keep immersive spreadsheet reading limited to its compact reading controls. */
+body:has(dialog[data-immersive-reader][open]) .assistant-floating {
+  display: none;
 }

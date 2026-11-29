@@ -11,31 +11,29 @@ describe('Library header controls', () => {
     }),
   );
 
-  it('exposes AI Help to signed-in superadmins even outside the library controls', () => {
+  it('does not retain a legacy AI Help entry point in the header', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     fixture.componentRef.setInput('sidebarAvailable', true);
     fixture.componentRef.setInput('libraryControls', false);
     fixture.componentRef.setInput('profileName', 'Superadmin');
     fixture.detectChanges();
-    const link = fixture.nativeElement.querySelector('a[aria-label="AI Help"]') as HTMLAnchorElement;
-    expect(link).not.toBeNull();
-    expect(link.getAttribute('href')).toBe('/ai-help');
-    expect(link.getAttribute('aria-disabled')).not.toBe('true');
+    const link = fixture.nativeElement.querySelector(
+      'a[aria-label="AI Help"]',
+    ) as HTMLAnchorElement;
+    expect(link).toBeNull();
   });
 
-  it('places an accessible Home icon beside AI Help and uses the existing Home route', () => {
+  it('keeps the accessible Home icon using the existing Home route', () => {
     const fixture = TestBed.createComponent(HeaderComponent);
     fixture.componentRef.setInput('sidebarAvailable', true);
     fixture.componentRef.setInput('libraryControls', false);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const home = element.querySelector<HTMLAnchorElement>('a[aria-label="Go to Home"]')!;
-    const ai = element.querySelector('a[aria-label="AI Help"]');
     expect(home).not.toBeNull();
     expect(home.getAttribute('href')).toBe('/');
     expect(home.title).toBe('Go to Home');
     expect(home.querySelector('app-icon svg')).not.toBeNull();
-    expect(home.nextElementSibling).toBe(ai);
     const navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     home.click();
     expect(navigation).toHaveBeenCalledOnce();

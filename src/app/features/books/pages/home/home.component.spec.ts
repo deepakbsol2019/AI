@@ -6,6 +6,7 @@ import { Book, BookSearchResponse } from '../../models/book.models';
 import { BookUploadService } from '../../services/book-upload.service';
 import { HomeComponent } from './home.component';
 import { BACKGROUND_AUTH_REQUEST } from '../../../user/security/background-auth.context';
+import { AssistantWorkspaceService } from '../../../assistant/assistant-workspace.service';
 
 describe('Home search orchestration', () => {
   const completed = new Subject<void>();
@@ -35,6 +36,26 @@ describe('Home search orchestration', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => http.verify());
+
+  it('publishes the actual PDF or CSV page context and clears stale book selection on tab changes', () => {
+    const fixture = TestBed.createComponent(HomeComponent);
+    http.expectOne('/api/search/books?size=5').flush(response());
+    TestBed.tick();
+    const workspace = TestBed.inject(AssistantWorkspaceService);
+    expect(workspace.pageContext()).toEqual({ page: '/', pageTitle: 'Home', activeTab: 'PDF' });
+    workspace.selectedBookId.set(17);
+    fixture.componentInstance.setDocumentType('spreadsheet');
+    http
+      .expectOne('/api/spreadsheets?page=0&size=5')
+      .flush({ content: [], number: 0, size: 5, totalElements: 0, totalPages: 0 });
+    TestBed.tick();
+    expect(workspace.pageContext()).toEqual({
+      page: '/',
+      pageTitle: 'Home',
+      activeTab: 'CSV / Excel',
+    });
+    expect(workspace.selectedBookId()).toBeNull();
+  });
 
   it('starts with Search minimized, requests five items once and uses server pagination', () => {
     const fixture = TestBed.createComponent(HomeComponent);

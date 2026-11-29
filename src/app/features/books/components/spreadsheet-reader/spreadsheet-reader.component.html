@@ -1,0 +1,142 @@
+<dialog
+  #readerDialog
+  class="spreadsheet-reader spreadsheet-reading-dialog full-page"
+  data-immersive-reader
+  [attr.aria-label]="
+    (readingDocument()?.fileName || file().fileName) + ', Full Page spreadsheet reader'
+  "
+  (cancel)="exit($event)"
+  (close)="dialogClosed($event)"
+>
+  <section
+    class="reader-content"
+    aria-label="Spreadsheet reading pages"
+    [attr.aria-busy]="loading()"
+  >
+    @if (loading()) {
+      <div class="reader-state" role="status">Opening {{ file().fileName }}…</div>
+    } @else if (error()) {
+      <div class="reader-state" role="alert">
+        <h1>Unable to open spreadsheet</h1>
+        <p>{{ error() }}</p>
+        <button type="button" class="reader-button" (click)="load()">Try again</button>
+      </div>
+    } @else if (readingDocument(); as document) {
+      <div
+        class="book-spread"
+        [class.double-page-layout]="pageMode() === 'double'"
+        [class.showing-cover]="position() === 0"
+        [class.facing-pages]="pages().length === 2"
+      >
+        @if (position() === 0) {
+          <section class="book-cover front-cover" aria-label="Spreadsheet cover">
+            <h1 tabindex="0">{{ document.fileName }}</h1>
+            <ol aria-label="Included worksheets" tabindex="0">
+              @for (sheet of document.sheets; track sheet.sheetId) {
+                <li>
+                  {{ sheet.sheetName }}
+                  @if (!sheet.records.length) {
+                    <small>— No records</small>
+                  }
+                </li>
+              } @empty {
+                <li class="empty-sheets">No worksheets are available.</li>
+              }
+            </ol>
+            @if (!pageCount()) {
+              <p role="status">No data records are available in this selection.</p>
+            }
+          </section>
+        } @else {
+          @for (page of pages(); track page.pageNumber) {
+            <article
+              class="reader-page"
+              [attr.data-page-number]="page.pageNumber"
+              [attr.aria-label]="page.sheetName + ', page ' + page.sheetPageNumber"
+            >
+              <header class="page-heading">
+                <h2>{{ page.sheetName }}</h2>
+                <span
+                  >Records {{ page.firstRecord }}–{{ page.lastRecord }} · Sheet page
+                  {{ page.sheetPageNumber }} / {{ page.sheetPageCount }}</span
+                >
+              </header>
+              <div
+                class="page-table"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="
+                  page.sheetName + ' records ' + page.firstRecord + ' to ' + page.lastRecord
+                "
+              >
+                <table [style.width.rem]="page.columns.length * 11 + 4">
+                  <thead>
+                    <tr>
+                      <th scope="col" class="source-row">Source row</th>
+                      @for (column of page.columns; track column) {
+                        <th scope="col" [textContent]="page.header[column]"></th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (record of page.records; track record.rowNumber) {
+                      <tr [attr.data-record-row]="record.rowNumber">
+                        <th scope="row" class="source-row">{{ record.rowNumber }}</th>
+                        @for (column of page.columns; track column) {
+                          <td
+                            [attr.aria-label]="
+                              record.payload[column] === null ? 'Empty cell' : null
+                            "
+                            [textContent]="record.payload[column]"
+                          ></td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          }
+        }
+      </div>
+    }
+  </section>
+  <footer class="full-reader-controls" aria-label="Full Page spreadsheet reader controls">
+    <div class="controls-left">
+      <button type="button" class="reader-button full-page-exit" (click)="exit()" autofocus>
+        Exit
+      </button>
+    </div>
+    <div class="controls-center">
+      <span class="full-page-position" aria-live="polite">{{ pageLabel() }}</span>
+      <button
+        type="button"
+        class="reader-button full-page-mode"
+        aria-label="Single Page / Double Page"
+        [attr.aria-pressed]="pageMode() === 'double'"
+        [disabled]="loading() || !!error()"
+        (click)="setPageMode(pageMode() === 'single' ? 'double' : 'single')"
+      >
+        {{ pageMode() === 'single' ? 'Single Page' : 'Double Page' }}
+      </button>
+    </div>
+    <div class="controls-right">
+      <button
+        type="button"
+        class="reader-button full-page-prev"
+        [disabled]="!canPrevious()"
+        (click)="navigate(-1)"
+      >
+        Previous
+      </button>
+      <button
+        type="button"
+        class="reader-button full-page-next"
+        [disabled]="!canNext()"
+        (click)="navigate(1)"
+      >
+        Next
+      </button>
+    </div>
+  </footer>
+</dialog>

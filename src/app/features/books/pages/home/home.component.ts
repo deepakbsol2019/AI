@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   Component,
   ComponentRef,
   computed,
   DestroyRef,
+  effect,
   inject,
   signal,
   viewChild,
@@ -30,6 +32,10 @@ import { DocumentType, INITIAL_DOCUMENT_TYPE } from '../../models/document-type.
 import { SpreadsheetTableComponent } from '../../components/spreadsheet-table/spreadsheet-table.component';
 import { SpreadsheetViewComponent } from '../../components/spreadsheet-view/spreadsheet-view.component';
 import { AuthBoundaryService } from '../../../user/services/auth-boundary.service';
+import {
+  AssistantWorkspaceService,
+  BookViewAction,
+} from '../../../assistant/assistant-workspace.service';
 
 const DEFAULT_PAGE_SIZE = 5;
 
@@ -50,6 +56,7 @@ export class HomeComponent {
   private readonly api = inject(BooksApiService);
   private readonly spreadsheetApi = inject(SpreadsheetApiService);
   private readonly boundary = inject(AuthBoundaryService);
+  private readonly assistantWorkspace = inject(AssistantWorkspaceService);
   private readonly destroyRef = inject(DestroyRef);
   readonly downloads = inject(BookDownloadService);
   readonly upload = inject(BookUploadService);
@@ -98,8 +105,23 @@ export class HomeComponent {
   private dialogSelection = 0;
   private activeReader: ComponentRef<unknown> | null = null;
   private readerSelection = 0;
+  private readonly assistantView = signal<'PDF viewer' | 'Book topics' | null>(null);
 
   constructor() {
+    effect(() => {
+      this.assistantWorkspace.pageContext.set({
+        page: '/',
+        pageTitle: this.assistantView() || 'Home',
+        activeTab: this.documentType() === 'pdf' ? 'PDF' : 'CSV / Excel',
+      });
+    });
+    afterNextRender(() => {
+      const unregister = this.assistantWorkspace.register(
+        (action, book) => this.executeAssistantAction(action, book),
+        () => this.closeAssistantViews(),
+      );
+      this.destroyRef.onDestroy(unregister);
+    });
     this.requests
       .pipe(
         startWith({
@@ -176,6 +198,8 @@ export class HomeComponent {
       this.activeReader = null;
       this.activeDialog?.destroy();
       this.activeDialog = null;
+      this.assistantView.set(null);
+      this.assistantWorkspace.selectedBookId.set(null);
     });
     this.upload.completed$.pipe(takeUntilDestroyed()).subscribe(() => this.reload(true));
     this.destroyRef.onDestroy(() => {
@@ -238,6 +262,7 @@ export class HomeComponent {
       else delete this.criteria.query;
     }
     this.documentType.set(documentType);
+    this.assistantWorkspace.selectedBookId.set(null);
     this.currentPage = 0;
     this.error.set(null);
     this.dialogError.set(null);
@@ -274,6 +299,7 @@ export class HomeComponent {
   }
 
   openSpreadsheet(file: SpreadsheetFile, mode: 'file' | 'sheets'): void {
+    this.assistantWorkspace.selectedBookId.set(null);
     this.sheetOpener = document.activeElement as HTMLElement | null;
     this.selectedSpreadsheet.set({ file, mode });
   }
@@ -310,7 +336,7 @@ export class HomeComponent {
     await this.openReader({ mode: 'book', book, topics: [] });
   }
 
-  async viewTopics(book: Book): Promise<void> {
+  async viewTopics(book: Book, assistant = false): Promise<void> {
     const selection = ++this.dialogSelection;
     const opener = document.activeElement as HTMLElement | null;
     this.dialogError.set(null);
@@ -318,18 +344,37 @@ export class HomeComponent {
     try {
       const { BookTopicDescriptionComponent } =
         await import('../../components/book-topic-description/book-topic-description.component');
-      if (this.destroyRef.destroyed || selection !== this.dialogSelection) return;
+      if (this.destroyRef.destroyed || selection !== this.dialogSelection) {
+        if (assistant) throw new Error('The requested topics view was superseded.');
+        return;
+      }
       this.activeDialog?.destroy();
       const ref = this.dialogHost().createComponent(BookTopicDescriptionComponent);
       this.activeDialog = ref;
+      this.assistantView.set('Book topics');
+      this.assistantWorkspace.selectedBookId.set(book.bookId);
       ref.setInput('book', book);
       ref.instance.readRequested.subscribe((request) => void this.openReader(request));
       ref.instance.metadataSaved.subscribe((saved) => this.onMetadataSaved(saved));
       ref.instance.closed.subscribe(() => {
         ref.destroy();
         if (this.activeDialog === ref) this.activeDialog = null;
+        if (!this.activeReader) {
+          this.assistantView.set(null);
+          this.assistantWorkspace.selectedBookId.set(null);
+        }
         if (opener?.isConnected) opener.focus();
       });
+      if (assistant)
+        await this.waitForAssistantView(() => {
+          if (
+            ref.hostView.destroyed ||
+            this.activeDialog !== ref ||
+            selection !== this.dialogSelection
+          )
+            throw new Error('The requested topics view was closed before it opened.');
+          return !!(ref.location.nativeElement as HTMLElement).querySelector('dialog[open]');
+        });
     } catch {
       if (selection === this.dialogSelection && !this.destroyRef.destroyed) {
         this.notifications.show(
@@ -337,33 +382,126 @@ export class HomeComponent {
           'error',
         );
       }
+      if (assistant) throw new Error('The topics view did not open.');
     } finally {
       if (selection === this.dialogSelection) this.dialogLoading.set(false);
     }
   }
 
-  private async openReader(request: ReaderRequest): Promise<void> {
-    if (this.activeReader) return;
+  private async openReader(request: ReaderRequest, assistant = false): Promise<void> {
+    if (this.activeReader) {
+      if (assistant) throw new Error('Close the current reader before opening another PDF.');
+      return;
+    }
     const selection = ++this.readerSelection;
     const opener = document.activeElement as HTMLElement | null;
     try {
       const { BookReaderComponent } =
         await import('../../components/book-reader/book-reader.component');
-      if (this.destroyRef.destroyed || selection !== this.readerSelection || this.activeReader)
+      if (this.destroyRef.destroyed || selection !== this.readerSelection || this.activeReader) {
+        if (assistant) throw new Error('The requested PDF view was superseded.');
         return;
+      }
       const ref = this.dialogHost().createComponent(BookReaderComponent);
       this.activeReader = ref;
+      this.assistantView.set('PDF viewer');
+      this.assistantWorkspace.selectedBookId.set(request.book.bookId);
       ref.setInput('request', request);
       ref.instance.closed.subscribe(() => {
         ref.destroy();
         if (this.activeReader === ref) this.activeReader = null;
+        this.assistantView.set(this.activeDialog ? 'Book topics' : null);
+        if (!this.activeDialog) this.assistantWorkspace.selectedBookId.set(null);
         // The original list/popup stays mounted, including its filter and ID selection.
         if (opener?.isConnected) opener.focus({ preventScroll: true });
       });
+      if (assistant)
+        await this.waitForAssistantView(() => {
+          if (
+            ref.hostView.destroyed ||
+            this.activeReader !== ref ||
+            selection !== this.readerSelection
+          )
+            throw new Error('The selected PDF viewer was closed before it loaded.');
+          if (ref.instance.status() === 'error' || ref.instance.status() === 'empty')
+            throw new Error(ref.instance.error() || 'The selected PDF could not be loaded.');
+          return (
+            ref.instance.status() === 'ready' &&
+            !ref.instance.rendering() &&
+            !!(ref.location.nativeElement as HTMLElement).querySelector('dialog[open]')
+          );
+        });
     } catch {
       if (!this.destroyRef.destroyed && selection === this.readerSelection) {
         this.notifications.show('The PDF reader could not load. Please try again.', 'error');
       }
+      if (assistant) throw new Error('The PDF viewer did not finish opening.');
     }
+  }
+
+  private async executeAssistantAction(action: BookViewAction, book: Book): Promise<void> {
+    if (this.destroyRef.destroyed) throw new Error('The library page is no longer open.');
+    this.collectionMinimized.set(false);
+    this.documentType.set('pdf');
+    this.closeAssistantViews();
+    if (action === 'OPEN_BOOK') {
+      this.resetQueries.next();
+      this.criteria = {};
+      this.currentPage = 0;
+      this.activeFilterCount.set(0);
+      this.error.set(null);
+      this.loading.set(false);
+      this.results.set({
+        books: [book],
+        page: 0,
+        size: this.pageSize(),
+        totalElements: 1,
+        totalPages: 1,
+      });
+      await this.waitForAssistantView(() => {
+        const row = document.querySelector<HTMLElement>(`[data-book-id="${book.bookId}"]`);
+        if (!row) return false;
+        row.scrollIntoView?.({ block: 'nearest' });
+        row.focus({ preventScroll: true });
+        return true;
+      });
+    } else if (action === 'SHOW_TOPICS') await this.viewTopics(book, true);
+    else await this.openReader({ mode: 'book', book, topics: [] }, true);
+  }
+
+  private closeAssistantViews(): void {
+    ++this.readerSelection;
+    ++this.dialogSelection;
+    this.activeReader?.destroy();
+    this.activeReader = null;
+    this.activeDialog?.destroy();
+    this.activeDialog = null;
+    this.selectedSpreadsheet.set(null);
+    this.dialogLoading.set(false);
+    this.assistantView.set(null);
+    this.assistantWorkspace.selectedBookId.set(null);
+    this.collectionMinimized.set(false);
+  }
+
+  private waitForAssistantView(ready: () => boolean): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const started = Date.now();
+      const check = () => {
+        try {
+          if (this.destroyRef.destroyed)
+            throw new Error('The library page was closed before the view opened.');
+          if (ready()) {
+            resolve();
+            return;
+          }
+          if (Date.now() - started > 120000)
+            throw new Error('The requested view did not become ready.');
+          setTimeout(check, 40);
+        } catch (failure) {
+          reject(failure);
+        }
+      };
+      check();
+    });
   }
 }
