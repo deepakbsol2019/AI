@@ -49,6 +49,7 @@ import { CurrentProfileService } from '../../features/user/services/current-prof
       <div
         class="library-scroll-region"
         [class.library-workspace]="libraryControls()"
+        [class.full-page-workspace]="fullPageWorkspace()"
         data-library-scroll-region
         tabindex="0"
         role="region"
@@ -59,7 +60,9 @@ import { CurrentProfileService } from '../../features/user/services/current-prof
         <ng-content />
       </div>
     </div>
-    <app-footer />`,
+    @if (!fullPageWorkspace()) {
+      <app-footer />
+    }`,
   styles: `
     :host {
       display: flex;
@@ -103,6 +106,11 @@ import { CurrentProfileService } from '../../features/user/services/current-prof
     .library-workspace {
       overflow-y: auto;
     }
+    .full-page-workspace {
+      padding: 0;
+      gap: 0;
+      overflow: hidden;
+    }
     @media (max-width: 767px) {
       aside {
         position: absolute;
@@ -114,7 +122,7 @@ import { CurrentProfileService } from '../../features/user/services/current-prof
       }
     }
     @media (max-height: 359px) {
-      .library-scroll-region {
+      .library-scroll-region:not(.full-page-workspace) {
         overflow-y: auto;
       }
     }
@@ -125,6 +133,7 @@ export class ApplicationLayoutComponent {
   protected readonly profiles = inject(CurrentProfileService);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
   readonly libraryControls = input(true);
+  readonly fullPageWorkspace = input(false);
   readonly sidebarExpanded = signal(false);
   readonly uploadBusy = input(false);
   readonly searchMinimized = input(false);

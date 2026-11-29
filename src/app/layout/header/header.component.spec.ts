@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HeaderComponent } from './header.component';
 
@@ -21,6 +21,25 @@ describe('Library header controls', () => {
     expect(link).not.toBeNull();
     expect(link.getAttribute('href')).toBe('/ai-help');
     expect(link.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('places an accessible Home icon beside AI Help and uses the existing Home route', () => {
+    const fixture = TestBed.createComponent(HeaderComponent);
+    fixture.componentRef.setInput('sidebarAvailable', true);
+    fixture.componentRef.setInput('libraryControls', false);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const home = element.querySelector<HTMLAnchorElement>('a[aria-label="Go to Home"]')!;
+    const ai = element.querySelector('a[aria-label="AI Help"]');
+    expect(home).not.toBeNull();
+    expect(home.getAttribute('href')).toBe('/');
+    expect(home.title).toBe('Go to Home');
+    expect(home.querySelector('app-icon svg')).not.toBeNull();
+    expect(home.nextElementSibling).toBe(ai);
+    const navigation = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    home.click();
+    expect(navigation).toHaveBeenCalledOnce();
+    expect(navigation.mock.calls[0][0].toString()).toBe('/');
   });
 
   it('replaces the navigation toggle with a leftmost profile icon and compact identity tooltip', () => {

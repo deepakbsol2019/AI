@@ -2,6 +2,10 @@
 
 Standalone Angular UI connected to the sibling `Book-Search-Download` Spring backend. Unauthenticated visitors go to Login; authenticated visitors reach the existing Home. Production has no mock mode or silent mock fallback.
 
+The [29 November workspace and cleanup update](../Book-Search-Download/PERSISTENT_CHATS_AND_VIEWERS.md) adds immediate submitted messages, a tiny yellow spinner beside You, inline page naming, full-page AI Help, header Home navigation and full-width Search above the Home collection. It also documents common exact-folder deletion, changed files, verification and remaining limits.
+
+The current [Book RAG and support chat guide](../Book-Search-Download/AI_SUPPORT_INTEGRATION.md) covers the AI package refactor, authenticated `POST /api/ai-support/chat`, persisted assistant replies, source/tool results, protected downloads and full action review with typed user-deletion confirmation. Existing private history and page controls retain their URLs.
+
 The current [persistent AI Help and viewer integration guide](../Book-Search-Download/PERSISTENT_CHATS_AND_VIEWERS.md) covers saved private chats, selected-chat PDF downloads, role-scoped confirmed file deletion, responsive layout and page viewers, plus migrations, tests and browser verification limits.
 
 The latest [CSV / Excel upload, preview and download guide](../Book-Search-Download/SPREADSHEETS.md) covers the confirmed initial PDF tab, gray/blue document-type tabs, filename search, spreadsheet file/sheet previews and binary downloads, backend migration and service-only JSON API.

@@ -139,7 +139,7 @@ describe('Home rendered integration', () => {
     expect(harness.routeNativeElement?.querySelector('.welcome, .library-footnote')).toBeNull();
     expect(harness.routeNativeElement?.textContent).toContain('Find something worth reading');
   });
-  it('uses the split workspace only while search and the collection are both visible', async () => {
+  it('keeps Search before the full-width collection and preserves the existing minimize states', async () => {
     const fixture = TestBed.createComponent(HomeComponent);
     TestBed.inject(HttpTestingController)
       .expectOne('/api/search/books?size=5')
@@ -152,6 +152,11 @@ describe('Home rendered integration', () => {
     fixture.componentInstance.searchMinimized.set(false);
     fixture.detectChanges();
     expect(main.classList.contains('search-open')).toBe(true);
+    const workspace = main.querySelector('.workspace-body')!;
+    expect(Array.from(workspace.children).map((section) => section.id)).toEqual([
+      'library-search-section',
+      'book-collection-section',
+    ]);
     fixture.componentInstance.searchMinimized.set(true);
     fixture.detectChanges();
     expect(main.classList.contains('search-open')).toBe(false);

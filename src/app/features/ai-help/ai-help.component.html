@@ -1,17 +1,5 @@
-<app-application-layout [libraryControls]="false">
+<app-application-layout [libraryControls]="false" [fullPageWorkspace]="true">
   <main id="main-content" tabindex="-1" class="chat-page">
-    <header class="page-heading">
-      <div>
-        <h1>AI Help</h1>
-        <p>Your private chats are saved to your account.</p>
-      </div>
-      <a
-        class="btn btn-outline-primary"
-        routerLink="/"
-        aria-label="Close AI Help and return to Library"
-        >Close</a
-      >
-    </header>
     <div class="chat-workspace">
       <aside class="chat-sidebar" aria-label="Your chats">
         <button
@@ -24,38 +12,75 @@
         </button>
         <nav aria-label="Chat pages">
           @for (page of pages(); track page.pageId) {
-            <button
-              type="button"
-              class="chat-choice"
-              [class.selected]="selectedId() === page.pageId"
-              [attr.aria-current]="selectedId() === page.pageId ? 'page' : null"
-              [attr.aria-label]="'Open chat: ' + page.name"
-              [title]="page.name"
-              [disabled]="selecting() || mutating() || !!confirmation()"
-              (click)="selectPage(page)"
-            >
-              <span>{{ page.name }}</span>
-            </button>
+            <div class="chat-entry" [class.selected]="selectedId() === page.pageId">
+              @if (editingPageId() === page.pageId) {
+                <form class="inline-rename" (ngSubmit)="rename()">
+                  <label class="visually-hidden" [for]="'chat-page-name-' + page.pageId"
+                    >Name for chat {{ page.pageId }}</label
+                  >
+                  <input
+                    [id]="'chat-page-name-' + page.pageId"
+                    name="chatName"
+                    [(ngModel)]="renameText"
+                    maxlength="150"
+                    [disabled]="mutating()"
+                    [attr.aria-invalid]="!!renameError()"
+                    [attr.aria-describedby]="
+                      renameError() ? 'chat-name-error-' + page.pageId : null
+                    "
+                  />
+                  <button
+                    type="submit"
+                    class="name-icon save-chat-name"
+                    [disabled]="mutating() || !renameText.trim()"
+                    [attr.aria-label]="'Save name for chat ' + page.pageId"
+                    title="Save name"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6" /></svg>
+                  </button>
+                  <small class="chat-id">ID {{ page.pageId }}</small>
+                  @if (renameError()) {
+                    <p class="rename-error" role="alert" [id]="'chat-name-error-' + page.pageId">
+                      {{ renameError() }}
+                    </p>
+                  }
+                </form>
+              } @else {
+                <button
+                  type="button"
+                  class="chat-choice"
+                  [attr.aria-current]="selectedId() === page.pageId ? 'page' : null"
+                  [attr.aria-label]="'Open chat: ' + page.name"
+                  [title]="page.name"
+                  [disabled]="selecting() || mutating() || !!confirmation()"
+                  (click)="selectPage(page)"
+                >
+                  <span>{{ page.name }}</span><small class="chat-id">ID {{ page.pageId }}</small>
+                </button>
+                <button
+                  type="button"
+                  class="name-icon edit-chat-name"
+                  [disabled]="mutating() || !!confirmation()"
+                  [attr.aria-label]="'Rename ' + page.name + ', chat ' + page.pageId"
+                  title="Edit chat name"
+                  (click)="beginRename(page)"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z" />
+                  </svg>
+                </button>
+              }
+            </div>
           }
         </nav>
       </aside>
-      <section
-        class="conversation"
-        [attr.aria-label]="selected()?.name || 'Conversation'"
-        [attr.aria-busy]="loading()"
-      >
+      <section class="conversation" aria-label="Chat workspace">
         @if (selected(); as page) {
-          <header class="conversation-heading">
-            <h2>{{ page.name }}</h2>
-            <div class="chat-actions" role="group" aria-label="Selected chat actions">
-              <button
-                type="button"
-                class="btn btn-outline-primary"
-                [disabled]="loading() || mutating() || !!confirmation()"
-                (click)="beginRename()"
-              >
-                Rename
-              </button>
+          <header class="conversation-header">
+            <h2>
+              {{ page.name }} <small>ID {{ page.pageId }}</small>
+            </h2>
+            <div class="conversation-actions">
               <button
                 type="button"
                 class="btn btn-primary download-chat"
@@ -103,60 +128,38 @@
               </button>
             </div>
           </header>
-          @if (renaming()) {
-            <form class="rename-chat" (ngSubmit)="rename()">
-              <label for="chat-name">Chat name</label
-              ><input
-                id="chat-name"
-                name="chatName"
-                [(ngModel)]="renameText"
-                maxlength="200"
-                [disabled]="mutating()"
-              />
-              <button
-                type="submit"
-                class="btn btn-primary"
-                [disabled]="mutating() || !renameText.trim()"
-              >
-                Save name
-              </button>
-              <button
-                type="button"
-                class="btn btn-outline-primary"
-                [disabled]="mutating()"
-                (click)="renaming.set(false)"
-              >
-                Cancel
-              </button>
-            </form>
-          }
-          @if (page.description) {
-            <p class="chat-details">{{ page.description }}</p>
-          }
-        }
-        @if (error() && !confirmation()) {
-          <p class="chat-error" role="alert">
-            {{ error() }}
-            <button
-              type="button"
-              class="btn btn-outline-primary btn-sm"
-              [disabled]="loading()"
-              (click)="load()"
-            >
-              Reload chats
-            </button>
-          </p>
-        }
-        @if (notice()) {
-          <p class="chat-notice" role="status">{{ notice() }}</p>
         }
         <div
+          #messageList
           class="message-list"
           role="log"
           aria-live="polite"
           aria-relevant="additions"
           aria-label="Selected chat conversation"
         >
+          @if (!sending().has(selectedId()!) && pendingTool(); as action) {
+            <section class="chat-notice" aria-label="Action awaiting your confirmation">
+              <p>{{ action.summary }}</p>
+              <div class="confirmation-actions">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary"
+                  [disabled]="mutating() || sending().has(action.pageId) || !!confirmation()"
+                  (click)="dismissTool()"
+                >
+                  Cancel action
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  [disabled]="mutating() || sending().has(action.pageId) || !!confirmation()"
+                  (click)="askTool($event)"
+                >
+                  Review action
+                </button>
+              </div>
+            </section>
+          }
           @if (loading()) {
             <p role="status">Loading this chat…</p>
           } @else {
@@ -172,15 +175,95 @@
             }
             @for (message of messages(); track message.messageId) {
               <article class="chat-message" [class.user-message]="message.senderRole === 'USER'">
-                <strong>{{ message.senderRole === 'USER' ? 'You' : 'Assistant' }}</strong>
+                <strong class="message-label"
+                  >{{ message.senderRole === 'USER' ? 'You' : 'Assistant' }}
+                  @if (message.senderRole === 'USER' && message.pending) {
+                    <span
+                      class="pending-spinner"
+                      role="status"
+                      aria-label="Waiting for response"
+                    ></span>
+                  }
+                </strong>
                 <p>{{ message.content }}</p>
+                @if (message.failed) {
+                  <small class="message-failed"
+                    >Reply unavailable. Your submitted message is kept.</small
+                  >
+                }
               </article>
             } @empty {
-              <p class="empty-chat">
-                This chat has no messages. Send a message to begin. Empty chats have no PDF to
-                download.
-              </p>
+              <p class="empty-chat">This chat has no messages. Send a message to begin.</p>
             }
+          }
+          @if (sources().length) {
+            <details class="response-details">
+              <summary>Sources for the latest answer</summary>
+              <ul>
+                @for (source of sources(); track $index) {
+                  <li>
+                    {{ source.title }}
+                    @if (source.page != null) {
+                      <span> · page {{ source.page }}</span>
+                    }
+                    @if (source.excerpt) {
+                      <p>{{ source.excerpt }}</p>
+                    }
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+          @if (toolResults().length) {
+            <details class="response-details">
+              <summary>Actions for the latest request</summary>
+              <ul>
+                @for (tool of toolResults(); track $index) {
+                  <li>
+                    {{ tool.summary || tool.name }} <span>({{ tool.status }})</span>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+          @if (artifacts().length) {
+            <section class="response-details" aria-label="Downloads for the latest request">
+              <div class="confirmation-actions">
+                @for (artifact of artifacts(); track $index) {
+                  <button
+                    type="button"
+                    class="btn btn-outline-primary"
+                    [disabled]="downloadingArtifacts().has(artifact.url) || !!confirmation()"
+                    (click)="downloadArtifact(artifact)"
+                  >
+                    {{
+                      downloadingArtifacts().has(artifact.url)
+                        ? 'Downloading…'
+                        : 'Download ' + artifact.name
+                    }}
+                  </button>
+                }
+              </div>
+              @if (artifactError()) {
+                <p class="chat-error" role="alert">{{ artifactError() }}</p>
+              }
+            </section>
+          }
+          @if (error()) {
+            <p class="chat-error" role="alert">
+              {{ error() }}
+              <button
+                type="button"
+                class="btn btn-outline-primary"
+                [disabled]="loading() || mutating() || !!confirmation()"
+                (click)="load()"
+              >
+                Reload chats
+              </button>
+            </p>
+          }
+          @if (notice()) {
+            <p class="chat-notice" role="status">{{ notice() }}</p>
           }
         </div>
         <form class="chat-composer" (ngSubmit)="send()">
@@ -191,7 +274,7 @@
             [ngModel]="draft()"
             (ngModelChange)="setDraft($event)"
             placeholder="Type your message. Enter sends; Shift+Enter adds a line."
-            rows="2"
+            rows="4"
             [disabled]="!selected() || loading() || mutating() || !!confirmation()"
             (keydown)="composerKey($event)"
           ></textarea>
@@ -207,13 +290,9 @@
               !!confirmation()
             "
           >
-            {{ sending().has(selectedId()!) ? 'Sending…' : 'Send' }}
+            Send
           </button>
         </form>
-        <p class="chat-note">
-          AI generation is not connected. Saved messages receive an acknowledgment, not an AI
-          answer.
-        </p>
       </section>
     </div>
   </main>
@@ -228,10 +307,18 @@
         aria-describedby="chat-confirm-description"
       >
         <h2 id="chat-confirm-title">
-          {{ action.kind === 'clean' ? 'Clean this chat?' : 'Delete this chat?' }}
+          {{
+            action.kind === 'tool'
+              ? 'Confirm this action?'
+              : action.kind === 'clean'
+                ? 'Clean this chat?'
+                : 'Delete this chat?'
+          }}
         </h2>
         <p id="chat-confirm-description">
-          @if (action.kind === 'clean') {
+          @if (action.kind === 'tool') {
+            {{ action.tool?.summary }}
+          } @else if (action.kind === 'clean') {
             All messages in <strong>{{ action.name }}</strong> will be removed from the application
             and cannot subsequently be downloaded for a report. The chat page, ID, and name will be
             kept. Download the conversation first if you need a copy.
@@ -240,7 +327,38 @@
             from the application.
           }
         </p>
-        <p>Other chats and previously downloaded PDFs are unaffected.</p>
+        @if (action.kind === 'tool') {
+          <details class="exact-action-details">
+            <summary tabindex="0">Review complete action details</summary>
+            <p>
+              Action: <strong>{{ action.tool?.tool }}</strong>
+            </p>
+            <pre>{{ action.tool?.arguments | json }}</pre>
+          </details>
+        }
+        @if (action.kind === 'tool' && action.tool?.requiredPhrase; as phrase) {
+          <div class="typed-confirmation">
+            <label for="tool-confirmation-text"
+              >Type <strong>{{ phrase }}</strong> to confirm</label
+            ><input
+              id="tool-confirmation-text"
+              type="text"
+              name="toolConfirmationText"
+              autocomplete="off"
+              spellcheck="false"
+              [ngModel]="confirmationText()"
+              (ngModelChange)="confirmationText.set($event)"
+              [disabled]="mutating()"
+              aria-describedby="tool-confirmation-hint"
+            />
+            <p id="tool-confirmation-hint">
+              The phrase must match exactly. This field is never filled automatically.
+            </p>
+          </div>
+        }
+        @if (action.kind === 'clean' || action.kind === 'delete') {
+          <p>Other chats and previously downloaded PDFs are unaffected.</p>
+        }
         @if (error()) {
           <p class="chat-error" role="alert">{{ error() }}</p>
         }
@@ -266,15 +384,21 @@
           <button
             type="button"
             class="btn btn-danger confirm-action"
-            [disabled]="mutating() || exporting().has(action.pageId)"
+            [disabled]="
+              mutating() ||
+              exporting().has(action.pageId) ||
+              (action.kind === 'tool' && !confirmationMatches())
+            "
             (click)="confirm()"
           >
             {{
               mutating()
                 ? 'Working…'
-                : action.kind === 'clean'
-                  ? 'Remove all messages'
-                  : 'Delete chat and messages'
+                : action.kind === 'tool'
+                  ? 'Confirm action'
+                  : action.kind === 'clean'
+                    ? 'Remove all messages'
+                    : 'Delete chat and messages'
             }}
           </button>
         </div>

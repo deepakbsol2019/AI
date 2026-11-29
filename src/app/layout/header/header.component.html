@@ -40,6 +40,13 @@
     <div class="header-actions">
       @if (sidebarAvailable()) {
         <a
+          class="btn btn-primary home-trigger"
+          routerLink="/"
+          aria-label="Go to Home"
+          title="Go to Home"
+          ><app-icon name="home" [size]="20" /></a
+        >
+        <a
           class="btn btn-primary ai-help-trigger"
           routerLink="/ai-help"
           aria-label="AI Help"

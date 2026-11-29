@@ -29,10 +29,10 @@
 .library-main {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
+  flex: 1 0 auto;
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
   gap: 16px;
   padding-top: 16px;
   padding-bottom: 16px;
@@ -41,26 +41,22 @@
   margin: 0;
 }
 .workspace-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   min-height: 0;
   min-width: 0;
   gap: 16px;
 }
-.library-main.search-open .workspace-body {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-}
 .collection-panel {
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   min-height: 0;
   margin-top: 0;
   min-width: 0;
-  height: 100%;
-  overflow: hidden;
+  height: auto;
+  overflow: visible;
   background: #fff;
   border-color: #d5deea;
   color: #111827;
@@ -69,13 +65,12 @@
   flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
 }
 .library-main.search-only #library-search-section {
   display: flex;
   flex-direction: column;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   max-height: none;
 }
 .library-main.search-only #library-search-section > .section-placeholder {
@@ -86,11 +81,10 @@
   min-height: 0;
 }
 .collection-table-viewport {
-  flex: 1 1 0;
+  flex: 1 0 auto;
   min-height: 0;
   min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow-x: auto;
   background: #fff;
 }
 .collection-table-viewport > app-book-table {
@@ -177,10 +171,6 @@
   min-height: 100px;
 }
 @media (max-width: 767px) {
-  .library-main.search-open .workspace-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
-  }
   .library-main {
     padding-top: 16px;
     padding-bottom: 16px;
@@ -213,15 +203,6 @@
     width: 100%;
     justify-content: flex-end;
     flex-wrap: wrap;
-  }
-}
-@media (max-height: 420px) {
-  .library-main {
-    overflow-y: auto;
-  }
-  .workspace-body {
-    min-height: 240px;
-    flex: 1 0 240px;
   }
 }
 @media (max-height: 700px) {

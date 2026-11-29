@@ -12,6 +12,7 @@ import { NavigationAccessService } from '../../features/user/services/navigation
 @Component({
   imports: [ApplicationLayoutComponent],
   template: `<app-application-layout
+    [fullPageWorkspace]="fullPageWorkspace()"
     [uploadBusy]="busy"
     [searchMinimized]="searchMinimized()"
     [collectionMinimized]="collectionMinimized()"
@@ -25,6 +26,7 @@ import { NavigationAccessService } from '../../features/user/services/navigation
   </app-application-layout>`,
 })
 class LayoutHost {
+  fullPageWorkspace = signal(false);
   busy = false;
   selected: File | null = null;
   searchMinimized = signal(false);
@@ -68,6 +70,22 @@ describe('Application viewport layout', () => {
     const file = new File(['%PDF-1.7'], 'book.pdf', { type: 'application/pdf' });
     header.fileSelected.emit(file);
     expect(fixture.componentInstance.selected).toBe(file);
+  });
+
+  it('lets a full-page workspace use the entire region beneath the header without the footer', () => {
+    const fixture = TestBed.createComponent(LayoutHost);
+    fixture.componentInstance.fullPageWorkspace.set(true);
+    fixture.detectChanges();
+    const layout = fixture.nativeElement.querySelector('app-application-layout') as HTMLElement;
+    const region = layout.querySelector('[data-library-scroll-region]') as HTMLElement;
+    expect(region.classList.contains('full-page-workspace')).toBe(true);
+    expect(region.querySelector('main')?.textContent).toContain('Projected search and results');
+    expect(layout.querySelector('app-footer')).toBeNull();
+    expect(layout.querySelector('app-header')).not.toBeNull();
+    fixture.componentInstance.fullPageWorkspace.set(false);
+    fixture.detectChanges();
+    expect(region.classList.contains('full-page-workspace')).toBe(false);
+    expect(layout.querySelector('app-footer')).not.toBeNull();
   });
 
   it('forwards each restore state and action independently without replacing the scroll region', () => {
